@@ -150,6 +150,7 @@ service cloud.firestore {
           'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
           'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
           'feedback', 'diario', 'arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal',
+          'compartilhada', 'shareToken',
           'createdAt', 'updatedAt'
         ])
         && data.ownerId == request.auth.uid
@@ -200,6 +201,59 @@ service cloud.firestore {
         && (data.diario.size() == 0 || data.diario[0] is map)
         && data.arquivadoHistorico is bool
         && (!('arquivadoEm' in data) || data.arquivadoEm == null || data.arquivadoEm is timestamp)
+        && (!('diasMaceradosFinal' in data) || data.diasMaceradosFinal == null || isValidInt(data.diasMaceradosFinal, 0, 36500))
+        && (!('compartilhada' in data) || data.compartilhada is bool)
+        && (!('shareToken' in data) || (data.shareToken is string && data.shareToken.size() <= 128 && (data.shareToken == '' || isValidId(data.shareToken))))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedFicha(data) {
+      return data.keys().hasAll([
+          'ownerId', 'macId', 'numeroLote', 'insp', 'genero',
+          'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'baseId', 'baseNome', 'baseDetalhes',
+          'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'feedback', 'diario', 'arquivadoHistorico', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'macId', 'numeroLote', 'insp', 'genero',
+          'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'baseId', 'baseNome', 'baseDetalhes',
+          'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'feedback', 'diario', 'arquivadoHistorico', 'diasMaceradosFinal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.macId)
+        && isValidStr(data.numeroLote, 0, 30)
+        && isValidStr(data.insp, 1, 120)
+        && data.genero in ['feminino', 'masculino', 'compartilhado']
+        && isValidStr(data.casaEssencia, 0, 120)
+        && isValidStr(data.concentracao, 1, 20)
+        && isValidStr(data.volumeLote, 1, 40)
+        && isValidNum(data.essenciaLoteMl, 0, 1000000)
+        && data.modoCalculoLote in ['essencia', 'lote']
+        && data.manipulado in ['volume', 'peso']
+        && isValidStr(data.baseId, 1, 60)
+        && isValidStr(data.baseNome, 0, 120)
+        && isValidStr(data.baseDetalhes, 0, 600)
+        && data.dataInicio is timestamp
+        && isValidInt(data.diasTotais, 1, 3650)
+        && isValidStringList(data.notasOlfativas, 0, 40)
+        && data.resultado in ['', 'aprovado', 'reprovado']
+        && isValidInt(data.notaSimilaridade, 0, 10)
+        && isValidInt(data.notaProjecao, 0, 10)
+        && isValidInt(data.notaFixacao, 0, 10)
+        && isValidNum(data.notaMedia, 0, 10)
+        && isValidStr(data.feedback, 0, 2000)
+        && data.diario is list
+        && data.diario.size() <= 100
+        && (data.diario.size() == 0 || data.diario[0] is map)
+        && data.arquivadoHistorico is bool
         && (!('diasMaceradosFinal' in data) || data.diasMaceradosFinal == null || isValidInt(data.diasMaceradosFinal, 0, 36500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -318,10 +372,43 @@ service cloud.firestore {
               'feedback', 'updatedAt'
             ]) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['diario', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['compartilhada', 'shareToken', 'updatedAt'])
           );
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(macId);
       }
+    }
+
+    match /sharedFichas/{shareToken} {
+      allow get: if isValidId(shareToken);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(shareToken)
+        && isValidSharedFicha(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/maceracoes/$(incoming().macId));
+      allow update: if isSignedIn()
+        && isValidId(shareToken)
+        && isValidSharedFicha(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().macId == existing().macId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/maceracoes/$(existing().macId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'numeroLote', 'insp', 'genero', 'casaEssencia',
+          'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'baseId', 'baseNome', 'baseDetalhes',
+          'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'feedback', 'diario', 'arquivadoHistorico', 'diasMaceradosFinal',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn()
+        && isValidId(shareToken)
+        && existing().ownerId == request.auth.uid;
     }
   }
 }

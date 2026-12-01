@@ -8,6 +8,7 @@ import { InsumosView } from './components/InsumosView';
 import { MaceracaoFichaModal } from './components/MaceracaoFichaModal';
 import { MaceracaoModal } from './components/MaceracaoModal';
 import { MaceracaoView } from './components/MaceracaoView';
+import { SharedFichaView } from './components/SharedFichaView';
 import { SimuladorCustosView } from './components/SimuladorCustosView';
 import {
   calcularDiasMac,
@@ -63,7 +64,15 @@ const PanelCardFigure: React.FC<PanelCardFigureProps> = ({ src, alt, fallback })
   );
 };
 
+function readFichaParamFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  return new URLSearchParams(window.location.search).get('ficha')?.trim() || '';
+}
+
 function AppShell() {
+  const [sharedFichaToken, setSharedFichaToken] = useState<string>(() =>
+    readFichaParamFromUrl()
+  );
   const [user, setUser] = useState<AppUserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [tab, setTab] = useState<AppTab>('maceracao');
@@ -88,6 +97,12 @@ function AppShell() {
   const [compraModalOpen, setCompraModalOpen] = useState(false);
   const [editingCompra, setEditingCompra] = useState<InsumoCompra | null>(null);
   const [repeatCompra, setRepeatCompra] = useState<InsumoCompra | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => setSharedFichaToken(readFichaParamFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     let unsubData: (() => void) | null = null;
@@ -227,6 +242,24 @@ function AppShell() {
     await signOut(auth);
     setTab('maceracao');
   };
+
+  const handleExitSharedFicha = () => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('ficha');
+      window.history.replaceState({}, '', url.toString());
+    }
+    setSharedFichaToken('');
+  };
+
+  if (sharedFichaToken) {
+    return (
+      <SharedFichaView
+        shareToken={sharedFichaToken}
+        onExitShare={handleExitSharedFicha}
+      />
+    );
+  }
 
   if (!authReady) {
     return (
@@ -537,6 +570,15 @@ function AppShell() {
         onClose={() => setFichaMacId(null)}
         onEdit={openEditMaceracao}
         onDuplicate={openDuplicateMaceracao}
+        onPreviewShared={(token) => {
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('ficha', token);
+            window.history.pushState({}, '', url.toString());
+          }
+          setFichaMacId(null);
+          setSharedFichaToken(token);
+        }}
       />
 
       <InsumoCompraModal

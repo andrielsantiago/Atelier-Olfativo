@@ -131,6 +131,39 @@ export interface MaceracaoRecord {
   arquivadoHistorico: boolean;
   arquivadoEm: string | null;
   diasMaceradosFinal: number | null;
+  compartilhada?: boolean;
+  shareToken?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedFichaRecord {
+  shareToken: string;
+  macId: string;
+  numeroLote: string;
+  insp: string;
+  genero: GeneroPerfume;
+  casaEssencia: string;
+  concentracao: string;
+  volumeLote: string;
+  essenciaLoteMl: number;
+  modoCalculoLote: 'essencia' | 'lote';
+  manipulado: ManipuladoPor;
+  baseId: string;
+  baseNome: string;
+  baseDetalhes: string;
+  dataInicio: string;
+  diasTotais: number;
+  notasOlfativas: string[];
+  resultado: ResultadoMac;
+  notaSimilaridade: number;
+  notaProjecao: number;
+  notaFixacao: number;
+  notaMedia: number;
+  feedback: string;
+  diario: DiarioMacEntry[];
+  arquivadoHistorico: boolean;
+  diasMaceradosFinal: number | null;
   createdAt: string;
   updatedAt: string;
 }

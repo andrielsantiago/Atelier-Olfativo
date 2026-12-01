@@ -115,7 +115,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   const [dataInicio, setDataInicio] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
-  const [diasTotais, setDiasTotais] = useState(30);
+  const [diasTotais, setDiasTotais] = useState('30');
   const [notasOlfativas, setNotasOlfativas] = useState<string[]>([]);
   const [notaInput, setNotaInput] = useState('');
 
@@ -227,7 +227,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setNomeVendedor(editingRecord.nomeVendedor || '');
       setWhatsappVendedor(editingRecord.whatsappVendedor || '');
       setDataInicio(editingRecord.dataInicio || new Date().toISOString().slice(0, 10));
-      setDiasTotais(editingRecord.diasTotais || 30);
+      setDiasTotais(String(editingRecord.diasTotais || 30));
       setNotasOlfativas(editingRecord.notasOlfativas || []);
       setResultado(editingRecord.resultado || '');
       setNotaSimilaridade(editingRecord.notaSimilaridade || 0);
@@ -286,7 +286,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setNomeVendedor(duplicateSource.nomeVendedor || '');
       setWhatsappVendedor(duplicateSource.whatsappVendedor || '');
       setDataInicio(new Date().toISOString().slice(0, 10));
-      setDiasTotais(duplicateSource.diasTotais || 30);
+      setDiasTotais(String(duplicateSource.diasTotais || 30));
       setNotasOlfativas(duplicateSource.notasOlfativas || []);
       setResultado('');
       setNotaSimilaridade(0);
@@ -340,7 +340,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setNomeVendedor('');
       setWhatsappVendedor('');
       setDataInicio(new Date().toISOString().slice(0, 10));
-      setDiasTotais(30);
+      setDiasTotais('30');
       setNotasOlfativas([]);
       setResultado('');
       setNotaSimilaridade(0);
@@ -382,7 +382,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setNomeVendedor('');
     setWhatsappVendedor('');
     setDataInicio(new Date().toISOString().slice(0, 10));
-    setDiasTotais(30);
+    setDiasTotais('30');
     setNotasOlfativas([]);
     setResultado('');
     setNotaSimilaridade(0);
@@ -476,9 +476,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       .filter(Boolean);
   }, [baseId, baseSelecionadaDef, ingredientesCustom]);
 
+  const diasTotaisNum = parseInt(diasTotais, 10) || 0;
+
   const dataFinalPreview = useMemo(
-    () => calcularDataFinalMac(dataInicio, diasTotais),
-    [dataInicio, diasTotais]
+    () => calcularDataFinalMac(dataInicio, diasTotaisNum),
+    [dataInicio, diasTotaisNum]
   );
 
   if (!open) return null;
@@ -630,8 +632,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       showValidationError('Informe a data de início da maceração.');
       return;
     }
-    if (!diasTotais || diasTotais < 1) {
-      showValidationError('Informe uma meta de dias válida (mínimo 1 dia).');
+    if (!diasTotais.trim() || diasTotaisNum < 1 || diasTotaisNum > 3650) {
+      showValidationError('Informe uma meta de dias válida (entre 1 e 3650 dias).');
       return;
     }
 
@@ -685,7 +687,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           frascosLote,
           absorverSobraCusto,
           dataInicio,
-          diasTotais: Math.max(1, Number(diasTotais || 30)),
+          diasTotais: Math.min(3650, Math.max(1, diasTotaisNum)),
           notasOlfativas,
           resultado,
           notaSimilaridade,
@@ -1553,12 +1555,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   Meta de Dias (Maceração) *
                 </label>
                 <input
-                  type="number"
-                  min={1}
-                  max={3650}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
                   value={diasTotais}
-                  onChange={(e) => setDiasTotais(Math.max(1, Number(e.target.value || 30)))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a]"
+                  onChange={(e) =>
+                    setDiasTotais(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="Ex.: 30"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
               <div className="p-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex flex-col justify-center">

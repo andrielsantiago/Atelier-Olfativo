@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Copy,
   Edit3,
   FileText,
   FlaskConical,
@@ -15,6 +16,7 @@ import {
   calcularDiasMac,
   construirIndiceItensInsumo,
   formatCurrency,
+  formatPtBrDateUTC,
   formatVolumeMl,
   fraseSituacaoMac,
   normalizarTexto,
@@ -97,7 +99,12 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
     setBusyId(m.id);
     try {
       const calc = calcularDiasMac(m.dataInicio, m.diasTotais);
-      await concludeMaceracao(uid, m.id, calc.decorridos);
+      await concludeMaceracao(
+        uid,
+        m.id,
+        calc.decorridos,
+        m.compartilhada ? m.shareToken : undefined
+      );
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível concluir a maceração.');
     } finally {
@@ -109,7 +116,11 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
     setActionError(null);
     setBusyId(m.id);
     try {
-      await reopenMaceracao(uid, m.id);
+      await reopenMaceracao(
+        uid,
+        m.id,
+        m.compartilhada ? m.shareToken : undefined
+      );
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível reabrir a maceração.');
     } finally {
@@ -117,11 +128,11 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (m: MaceracaoRecord) => {
     setActionError(null);
-    setBusyId(id);
+    setBusyId(m.id);
     try {
-      await deleteMaceracao(uid, id);
+      await deleteMaceracao(uid, m.id, m.shareToken);
       setConfirmDeleteId(null);
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível excluir o lote.');
@@ -137,7 +148,8 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
     try {
       await clearMaceracaoHistorico(
         uid,
-        historico.map((h) => h.id)
+        historico.map((h) => h.id),
+        historico.map((h) => h.shareToken || '').filter(Boolean)
       );
       setConfirmClearHist(false);
     } catch (err: any) {
@@ -322,6 +334,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filteredList.map((m) => {
             const calc = calcularDiasMac(m.dataInicio, m.diasTotais);
+            const dataInicioFormatada = formatPtBrDateUTC(m.dataInicio);
             const dataFim = calcularDataFinalMac(m.dataInicio, m.diasTotais);
             const situacao = fraseSituacaoMac(m, calc);
             const custo = calcularCustoPerfumeCatalogo(
@@ -345,117 +358,272 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
               indice
             );
 
-            const tamPrincipal: 30 | 50 | 100 = m.tamanhosCatalogo.includes(50)
-              ? 50
-              : m.tamanhosCatalogo[0] || 50;
+            const tituloCard =
+              m.nome || m.essenciaNome || m.insp || m.numeroLote || 'Sem nome';
+
+            const frascosResumo = m.frascosLote
+              ? (['30', '50', '100'] as const)
+                  .filter((t) => Number(m.frascosLote?.[t] || 0) > 0)
+                  .map((t) => `${m.frascosLote![t]}× ${t}ml`)
+                  .join(' · ')
+              : '';
+
+            const custoResumo =
+              (custo.baseInfo.custoPorMl > 0 || custo.essenciaMl > 0) &&
+              m.tamanhosCatalogo.length > 0
+                ? `${m.tamanhosCatalogo
+                    .map((t) => `${t}ml: ${formatCurrency(custo.tamanhos[t].total)}`)
+                    .join(' · ')}${custo.sobraRateadaAtiva ? ' (c/ sobra)' : ''}`
+                : '';
+
+            const volumeBadge =
+              custo.custoLote && custo.custoLote.volumeMl > 0
+                ? `${formatVolumeMl(custo.custoLote.volumeMl)}ml`
+                : m.volumeLote;
+
+            const statusBadge = m.arquivadoHistorico
+              ? {
+                  label: '✅ Concluído',
+                  cls: 'border-[#25D366] bg-[#25D366]/15 text-[#25D366]',
+                }
+              : calc.passouMeta
+                ? {
+                    label: `🔥 ${calc.decorridos}d (+${calc.excedidos}d extra)`,
+                    cls: 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]',
+                  }
+                : calc.noDiaMeta
+                  ? {
+                      label: '🎉 Meta atingida hoje!',
+                      cls: 'border-[#25D366] bg-[#25D366]/15 text-[#25D366]',
+                    }
+                  : {
+                      label: '⏳ Em maceração',
+                      cls: 'border-[#ff9800] bg-[#ff9800]/15 text-[#ff9800]',
+                    };
+
+            const box4 = m.arquivadoHistorico
+              ? {
+                  label: 'Meta Inicial',
+                  val: `${m.diasTotais}d`,
+                  cls: 'text-[#25D366]',
+                }
+              : calc.passouMeta
+                ? {
+                    label: 'Após Meta',
+                    val: `+${calc.excedidos}d`,
+                    cls: 'text-[#f5d97a]',
+                  }
+                : calc.noDiaMeta
+                  ? {
+                      label: 'Status',
+                      val: 'Hoje!',
+                      cls: 'text-[#25D366]',
+                    }
+                  : {
+                      label: 'Restantes',
+                      val: `${calc.restantes}d`,
+                      cls: 'text-[#ff9800]',
+                    };
+
+            const barraTexto = m.arquivadoHistorico
+              ? situacao
+              : calc.passouMeta
+                ? `Contando: ${calc.decorridos} dias contínuos (meta de ${m.diasTotais}d concluída há ${calc.excedidos} ${calc.excedidos === 1 ? 'dia' : 'dias'})`
+                : calc.noDiaMeta
+                  ? `${calc.decorridos} de ${m.diasTotais} dias (100% — meta atingida hoje!)`
+                  : `${calc.decorridos} de ${m.diasTotais} dias (${calc.pct}%)`;
+
+            const barraPct = m.arquivadoHistorico
+              ? 100
+              : calc.decorridos > 0
+                ? Math.max(calc.pct, 4)
+                : 0;
 
             return (
               <article
                 key={m.id}
-                className={`p-5 rounded-xl border flex flex-col justify-between gap-4 transition-colors ${
+                className={`p-4 sm:p-5 rounded-2xl border flex flex-col justify-between gap-3.5 transition-colors ${
                   !m.arquivadoHistorico && calc.pronto
                     ? 'border-[#25D366] bg-[#25D366]/[0.04]'
                     : 'border-[#333333] bg-[#151515]'
                 }`}
               >
                 <div className="space-y-3">
+                  {/* Top Header: Title/Inspired + Status Pill */}
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-mono text-[#999999]">
-                        {m.numeroLote || 'LOTE'} · Inspirado em {m.insp} · {m.concentracao}%
-                        {m.casaEssencia ? ` · ${m.casaEssencia}` : ''}
-                      </p>
-                      <h2 className="font-serif text-2xl font-bold text-[#f5d97a] mt-0.5">
-                        {m.nome || m.essenciaNome || m.insp || m.numeroLote || 'Sem nome'}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg sm:text-xl font-extrabold text-[#f5d97a] leading-snug break-words">
+                        {tituloCard}
                       </h2>
-                      <p className="text-xs text-[#bbbbbb] mt-0.5">
-                        {m.baseNome || m.baseId}
-                        {m.resultado === 'aprovado' && (
-                          <span className="text-[#25D366] font-semibold"> · Aprovado</span>
-                        )}
-                        {m.resultado === 'reprovado' && (
-                          <span className="text-[#ff9800] font-semibold"> · Em ajuste</span>
-                        )}
-                      </p>
+                      {m.insp && (
+                        <p className="text-xs italic text-[#999999] mt-0.5 leading-snug">
+                          Inspirado em &ldquo;{m.insp}&rdquo;
+                        </p>
+                      )}
                     </div>
+
+                    <span
+                      className={`px-3 py-1 rounded-full border text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap shrink-0 ${statusBadge.cls}`}
+                    >
+                      {statusBadge.label}
+                    </span>
+                  </div>
+
+                  {/* Metadata Chips Row */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {m.numeroLote && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d4af37]/35 bg-[#d4af37]/10 text-[#f5d97a] font-mono text-[11px] font-bold">
+                        🏷️ {m.numeroLote}
+                      </span>
+                    )}
+                    {m.casaEssencia && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d4af37]/40 bg-[#d4af37]/10 text-[#f5d97a] text-[11px] font-semibold">
+                        🧴 {m.casaEssencia}
+                      </span>
+                    )}
+                    {m.concentracao && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] font-mono text-[11px] font-semibold tabular-nums">
+                        💧 {m.concentracao}%
+                      </span>
+                    )}
+                    {volumeBadge && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] font-mono text-[11px] font-semibold tabular-nums">
+                        ⚗️ {volumeBadge}
+                      </span>
+                    )}
+                    {m.manipulado === 'peso' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] text-[11px] font-semibold">
+                        ⚖️ Peso
+                      </span>
+                    ) : m.manipulado === 'volume' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] text-[11px] font-semibold">
+                        💧 Volume
+                      </span>
+                    ) : null}
+                    {m.genero === 'feminino' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#9c27b0]/45 bg-[#9c27b0]/15 text-[#e1bee7] text-[11px] font-semibold">
+                        👩 Feminino
+                      </span>
+                    )}
+                    {m.genero === 'masculino' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#4a90e2]/45 bg-[#4a90e2]/15 text-[#90caf9] text-[11px] font-semibold">
+                        👨 Masculino
+                      </span>
+                    )}
+                    {m.genero === 'compartilhado' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#9c27b0]/45 bg-[#9c27b0]/15 text-[#e1bee7] text-[11px] font-semibold">
+                        🤝 Compartilhado
+                      </span>
+                    )}
+                    {(m.baseNome || m.baseId) && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] text-[11px] font-semibold">
+                        🧪 {(m.baseNome || m.baseId).replace('⭐ ', '')}
+                      </span>
+                    )}
+                    {m.tipoOnde === 'site' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#4a90e2]/45 bg-[#4a90e2]/15 text-[#7bb4f5] text-[11px] font-semibold">
+                        🌐 Site
+                      </span>
+                    )}
+                    {m.tipoOnde === 'vendedor' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#25D366]/45 bg-[#25D366]/12 text-[#25D366] text-[11px] font-semibold">
+                        🤝 {m.nomeVendedor || 'Vendedor'}
+                      </span>
+                    )}
+                    {frascosResumo && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#333333] bg-[#1c1c1c] text-[#dddddd] font-mono text-[11px] font-semibold tabular-nums">
+                        🍾 {frascosResumo}
+                      </span>
+                    )}
+                    {custoResumo && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#25D366]/45 bg-[#25D366]/12 text-[#25D366] font-mono text-[11px] font-bold tabular-nums">
+                        💰 {custoResumo}
+                      </span>
+                    )}
+                    {m.resultado === 'aprovado' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#25D366]/45 bg-[#25D366]/12 text-[#25D366] text-[11px] font-semibold">
+                        ✅ Aprovado
+                      </span>
+                    )}
+                    {m.resultado === 'reprovado' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#c94a4a]/45 bg-[#c94a4a]/15 text-[#ff6b6b] text-[11px] font-semibold">
+                        ❌ Reprovado
+                      </span>
+                    )}
                     {m.notaMedia > 0 && (
-                      <div className="text-right shrink-0">
-                        <span className="text-[10px] uppercase tracking-wider text-[#888888] block">
-                          Nota
-                        </span>
-                        <span className="font-mono text-sm font-bold text-[#f5d97a]">
-                          {m.notaMedia.toFixed(1)}/10
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d4af37]/40 bg-[#d4af37]/10 text-[#f5d97a] font-mono text-[11px] font-semibold tabular-nums">
+                        ⭐ {m.notaMedia.toFixed(1)}/10
+                      </span>
+                    )}
+                    {m.compartilhada && m.shareToken && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#4a90e2]/45 bg-[#4a90e2]/15 text-[#7bb4f5] text-[11px] font-semibold">
+                        🔗 Link ativo
+                      </span>
                     )}
                   </div>
 
-                  {/* 4-column telemetry grid matching painel.html .mac-info */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#2a2a2a] text-xs">
-                    <div className="p-2 rounded-lg border border-[#2a2a2a] bg-[#111111]">
-                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                        Progresso
+                  {/* 2x2 Telemetry Grid */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="px-3 py-2.5 rounded-xl border border-[#2a2a2a] bg-[#111111] text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-bold">
+                        Início
                       </span>
-                      <span
-                        className={`font-serif text-base font-bold tabular-nums ${
-                          m.arquivadoHistorico || calc.pronto
-                            ? 'text-[#25D366]'
-                            : 'text-[#ff9800]'
-                        }`}
-                      >
-                        {m.arquivadoHistorico
-                          ? `${m.diasMaceradosFinal ?? calc.decorridos}d`
-                          : `${calc.decorridos}/${m.diasTotais}d`}
+                      <span className="font-serif text-base font-extrabold text-[#f5d97a] tabular-nums block mt-1">
+                        {dataInicioFormatada}
                       </span>
                     </div>
-                    <div className="p-2 rounded-lg border border-[#2a2a2a] bg-[#111111]">
-                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                        Previsão
+                    <div className="px-3 py-2.5 rounded-xl border border-[#2a2a2a] bg-[#111111] text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-bold">
+                        Data Final
                       </span>
-                      <span className="font-serif text-base font-bold text-[#f5d97a] tabular-nums">
+                      <span className="font-serif text-base font-extrabold text-[#f5d97a] tabular-nums block mt-1">
                         {dataFim.formatted}
                       </span>
                     </div>
-                    <div className="p-2 rounded-lg border border-[#2a2a2a] bg-[#111111]">
-                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                        Rendimento
+                    <div className="px-3 py-2.5 rounded-xl border border-[#2a2a2a] bg-[#111111] text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-bold">
+                        {m.arquivadoHistorico ? 'Macerado' : 'Decorridos'}
                       </span>
-                      <span className="font-serif text-base font-bold text-[#f5d97a] tabular-nums">
-                        {custo.custoLote ? `${formatVolumeMl(custo.custoLote.volumeMl)}ml` : '—'}
+                      <span className="font-serif text-base font-extrabold text-[#f5d97a] tabular-nums block mt-1">
+                        {m.arquivadoHistorico
+                          ? `${m.diasMaceradosFinal ?? calc.decorridos}d`
+                          : `${calc.decorridos}d`}
                       </span>
                     </div>
-                    <div className="p-2 rounded-lg border border-[#2a2a2a] bg-[#111111]">
-                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                        Custo {tamPrincipal}ml
+                    <div className="px-3 py-2.5 rounded-xl border border-[#2a2a2a] bg-[#111111] text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-bold">
+                        {box4.label}
                       </span>
-                      <span className="font-serif text-base font-bold text-[#25D366] tabular-nums">
-                        {custo.tamanhos[tamPrincipal].total > 0
-                          ? formatCurrency(custo.tamanhos[tamPrincipal].total)
-                          : '—'}
+                      <span
+                        className={`font-serif text-base font-extrabold tabular-nums block mt-1 ${box4.cls}`}
+                      >
+                        {box4.val}
                       </span>
                     </div>
                   </div>
 
-                  {/* Progress bar */}
-                  <div className="space-y-1.5">
-                    <div className="h-2.5 rounded-full bg-[#111111] border border-[#2a2a2a] overflow-hidden">
+                  {/* Progress Bar + Centered Caption */}
+                  <div className="space-y-2">
+                    <div className="h-3 rounded-full bg-[#111111] border border-[#2a2a2a] overflow-hidden">
                       <div
                         className={`h-full transition-all rounded-full ${
                           m.arquivadoHistorico || calc.pronto
                             ? 'bg-gradient-to-r from-[#25D366] to-[#4caf50]'
                             : 'bg-gradient-to-r from-[#ff9800] to-[#ffc107]'
                         }`}
-                        style={{ width: `${m.arquivadoHistorico ? 100 : calc.pct}%` }}
+                        style={{ width: `${barraPct}%` }}
                       />
                     </div>
-                    <p className="text-xs text-[#cccccc]">{situacao}</p>
+                    <p className="text-xs text-[#999999] text-center tabular-nums">
+                      {barraTexto}
+                    </p>
                   </div>
 
                   {/* Ready banner */}
                   {!m.arquivadoHistorico && calc.pronto && (
-                    <div className="p-3 rounded-lg border border-[#25D366] bg-[#25D366]/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3 rounded-xl border border-[#25D366] bg-[#25D366]/10 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#25D366]">
-                        Meta atingida! Pronto para envase ou histórico.
+                        Meta atingida! Pronto para concluir no histórico.
                       </span>
                       <button
                         type="button"
@@ -471,73 +639,83 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                 </div>
 
                 {/* Card Actions */}
-                <div className="pt-3 border-t border-[#2a2a2a] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenFicha(m)}
-                      className="px-3 py-1.5 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/15 text-[#7bb4f5] text-xs font-bold hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      Ficha Técnica
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEditMaceracao(m)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDuplicateMaceracao(m)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-bold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white cursor-pointer transition-colors"
-                    >
-                      Duplicar
-                    </button>
-                    {m.arquivadoHistorico && (
+                {confirmDeleteId === m.id ? (
+                  <div className="p-2.5 rounded-xl border border-[#c94a4a]/60 bg-[#c94a4a]/10 flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#ff6b6b] font-semibold">
+                      Excluir este lote?
+                    </span>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleReopen(m)}
+                        onClick={() => handleDelete(m)}
                         disabled={busyId === m.id}
-                        className="px-2.5 py-1.5 rounded-lg border border-[#25D366] bg-[#25D366]/15 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Reabrir
-                      </button>
-                    )}
-                  </div>
-
-                  {confirmDeleteId === m.id ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(m.id)}
-                        disabled={busyId === m.id}
-                        className="px-2.5 py-1 rounded bg-[#c94a4a] text-white text-[11px] font-bold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#c94a4a] text-white text-xs font-bold cursor-pointer"
                       >
                         Sim, excluir
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="px-2 py-1 rounded border border-[#444444] text-[#cccccc] text-[11px] cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#444444] text-[#cccccc] text-xs cursor-pointer"
                       >
                         Cancelar
                       </button>
                     </div>
-                  ) : (
+                  </div>
+                ) : (
+                  <div
+                    className={`grid gap-2 ${
+                      m.arquivadoHistorico ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onOpenFicha(m)}
+                      className="min-h-[42px] px-2 py-2.5 rounded-xl border border-[#4a90e2]/70 bg-[#4a90e2]/15 text-[#7bb4f5] text-xs font-bold hover:bg-[#4a90e2] hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      Ficha
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEditMaceracao(m)}
+                      className="min-h-[42px] px-2 py-2.5 rounded-xl border border-[#c9a227]/70 bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                      Editar
+                    </button>
+                    {m.arquivadoHistorico && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onDuplicateMaceracao(m)}
+                          className="min-h-[42px] px-2 py-2.5 rounded-xl border border-[#9c27b0]/70 bg-[#9c27b0]/15 text-xs font-bold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          <Copy className="w-3.5 h-3.5 shrink-0" />
+                          Duplicar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReopen(m)}
+                          disabled={busyId === m.id}
+                          className="min-h-[42px] px-2 py-2.5 rounded-xl border border-[#25D366]/70 bg-[#25D366]/15 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                          Reabrir
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(m.id)}
-                      className="p-1.5 text-[#888888] hover:text-[#ff6b6b] cursor-pointer"
-                      aria-label={`Excluir ${m.nome || m.insp || m.numeroLote}`}
+                      className="min-h-[42px] px-2 py-2.5 rounded-xl border border-[#c94a4a]/70 bg-[#c94a4a]/15 text-[#ff6b6b] text-xs font-bold hover:bg-[#c94a4a] hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                      aria-label={`Excluir ${tituloCard}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      Excluir
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </article>
             );
           })}

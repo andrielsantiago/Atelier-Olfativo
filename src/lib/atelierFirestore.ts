@@ -26,6 +26,7 @@ import {
   InsumoCategoriaId,
   InsumoCompra,
   MaceracaoRecord,
+  SharedFichaRecord,
   TamanhoML,
 } from '../types/atelier';
 
@@ -375,6 +376,8 @@ export function subscribeAtelierData(
                 r.diasMaceradosFinal !== null && r.diasMaceradosFinal !== undefined
                   ? Number(r.diasMaceradosFinal)
                   : null,
+              compartilhada: Boolean(r.compartilhada),
+              shareToken: String(r.shareToken || ''),
               createdAt: toIsoString(r.createdAt),
               updatedAt: toIsoString(r.updatedAt),
             };
@@ -536,7 +539,15 @@ export async function saveCostConfig(
 // --- Maceração CRUD ---
 export type MaceracaoInput = Omit<
   MaceracaoRecord,
-  'id' | 'diario' | 'arquivadoHistorico' | 'arquivadoEm' | 'diasMaceradosFinal' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'diario'
+  | 'arquivadoHistorico'
+  | 'arquivadoEm'
+  | 'diasMaceradosFinal'
+  | 'compartilhada'
+  | 'shareToken'
+  | 'createdAt'
+  | 'updatedAt'
 >;
 
 export async function saveMaceracao(
@@ -622,6 +633,36 @@ export async function saveMaceracao(
   try {
     if (existingRecord) {
       await updateDoc(doc(db, 'users', uid, 'maceracoes', existingRecord.id), mutableFields);
+      if (existingRecord.compartilhada && existingRecord.shareToken) {
+        const shareRef = doc(db, 'sharedFichas', existingRecord.shareToken);
+        const shareSnap = await getDoc(shareRef);
+        if (shareSnap.exists()) {
+          await updateDoc(shareRef, {
+            numeroLote: mutableFields.numeroLote,
+            insp: mutableFields.insp,
+            genero: mutableFields.genero,
+            casaEssencia: mutableFields.casaEssencia,
+            concentracao: mutableFields.concentracao,
+            volumeLote: mutableFields.volumeLote,
+            essenciaLoteMl: mutableFields.essenciaLoteMl,
+            modoCalculoLote: mutableFields.modoCalculoLote,
+            manipulado: mutableFields.manipulado,
+            baseId: mutableFields.baseId,
+            baseNome: mutableFields.baseNome,
+            baseDetalhes: mutableFields.baseDetalhes,
+            dataInicio: mutableFields.dataInicio,
+            diasTotais: mutableFields.diasTotais,
+            notasOlfativas: mutableFields.notasOlfativas,
+            resultado: mutableFields.resultado,
+            notaSimilaridade: mutableFields.notaSimilaridade,
+            notaProjecao: mutableFields.notaProjecao,
+            notaFixacao: mutableFields.notaFixacao,
+            notaMedia: mutableFields.notaMedia,
+            feedback: mutableFields.feedback,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
     } else {
       await setDoc(doc(db, 'users', uid, 'maceracoes', id), {
         ownerId: uid,
@@ -630,6 +671,8 @@ export async function saveMaceracao(
         arquivadoHistorico: false,
         arquivadoEm: null,
         diasMaceradosFinal: null,
+        compartilhada: false,
+        shareToken: '',
         createdAt: serverTimestamp(),
       });
     }
@@ -646,7 +689,8 @@ export async function saveMaceracao(
 export async function updateMaceracaoDiario(
   uid: string,
   macId: string,
-  diario: DiarioMacEntry[]
+  diario: DiarioMacEntry[],
+  shareToken?: string
 ): Promise<void> {
   const path = `users/${uid}/maceracoes/${macId}`;
   const cleanDiario = diario.slice(0, 100).map((d) => ({
@@ -659,6 +703,16 @@ export async function updateMaceracaoDiario(
       diario: cleanDiario,
       updatedAt: serverTimestamp(),
     });
+    if (shareToken) {
+      const shareRef = doc(db, 'sharedFichas', shareToken);
+      const shareSnap = await getDoc(shareRef);
+      if (shareSnap.exists()) {
+        await updateDoc(shareRef, {
+          diario: cleanDiario,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -667,16 +721,29 @@ export async function updateMaceracaoDiario(
 export async function concludeMaceracao(
   uid: string,
   macId: string,
-  diasMaceradosFinal: number
+  diasMaceradosFinal: number,
+  shareToken?: string
 ): Promise<void> {
   const path = `users/${uid}/maceracoes/${macId}`;
+  const finalDays = clampInt(diasMaceradosFinal, 0, 36500);
   try {
     await updateDoc(doc(db, 'users', uid, 'maceracoes', macId), {
       arquivadoHistorico: true,
       arquivadoEm: serverTimestamp(),
-      diasMaceradosFinal: clampInt(diasMaceradosFinal, 0, 36500),
+      diasMaceradosFinal: finalDays,
       updatedAt: serverTimestamp(),
     });
+    if (shareToken) {
+      const shareRef = doc(db, 'sharedFichas', shareToken);
+      const shareSnap = await getDoc(shareRef);
+      if (shareSnap.exists()) {
+        await updateDoc(shareRef, {
+          arquivadoHistorico: true,
+          diasMaceradosFinal: finalDays,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -684,7 +751,8 @@ export async function concludeMaceracao(
 
 export async function reopenMaceracao(
   uid: string,
-  macId: string
+  macId: string,
+  shareToken?: string
 ): Promise<void> {
   const path = `users/${uid}/maceracoes/${macId}`;
   try {
@@ -694,15 +762,39 @@ export async function reopenMaceracao(
       diasMaceradosFinal: null,
       updatedAt: serverTimestamp(),
     });
+    if (shareToken) {
+      const shareRef = doc(db, 'sharedFichas', shareToken);
+      const shareSnap = await getDoc(shareRef);
+      if (shareSnap.exists()) {
+        await updateDoc(shareRef, {
+          arquivadoHistorico: false,
+          diasMaceradosFinal: null,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
-export async function deleteMaceracao(uid: string, macId: string): Promise<void> {
+export async function deleteMaceracao(
+  uid: string,
+  macId: string,
+  shareToken?: string
+): Promise<void> {
   const path = `users/${uid}/maceracoes/${macId}`;
   try {
-    await deleteDoc(doc(db, 'users', uid, 'maceracoes', macId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'users', uid, 'maceracoes', macId));
+    if (shareToken && /^[a-zA-Z0-9_-]{1,128}$/.test(shareToken)) {
+      const shareRef = doc(db, 'sharedFichas', shareToken);
+      const shareSnap = await getDoc(shareRef);
+      if (shareSnap.exists()) {
+        batch.delete(shareRef);
+      }
+    }
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -710,19 +802,199 @@ export async function deleteMaceracao(uid: string, macId: string): Promise<void>
 
 export async function clearMaceracaoHistorico(
   uid: string,
-  historicoIds: string[]
+  historicoIds: string[],
+  shareTokens: string[] = []
 ): Promise<void> {
   const path = `users/${uid}/maceracoes`;
   try {
-    for (let i = 0; i < historicoIds.length; i += 450) {
-      const chunk = historicoIds.slice(i, i + 450);
+    for (let i = 0; i < historicoIds.length; i += 400) {
+      const chunk = historicoIds.slice(i, i + 400);
       const batch = writeBatch(db);
       chunk.forEach((id) => {
         batch.delete(doc(db, 'users', uid, 'maceracoes', id));
       });
       await batch.commit();
     }
+    for (const token of shareTokens) {
+      if (token && /^[a-zA-Z0-9_-]{1,128}$/.test(token)) {
+        const shareRef = doc(db, 'sharedFichas', token);
+        const shareSnap = await getDoc(shareRef);
+        if (shareSnap.exists()) {
+          await deleteDoc(shareRef);
+        }
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+export function buildSharedFichaUrl(shareToken: string): string {
+  if (typeof window === 'undefined') return `?ficha=${encodeURIComponent(shareToken)}`;
+  return `${window.location.origin}${window.location.pathname}?ficha=${encodeURIComponent(shareToken)}`;
+}
+
+export async function shareMaceracaoFicha(
+  uid: string,
+  record: MaceracaoRecord
+): Promise<string> {
+  const shareToken = generateDocId('shr');
+  const path = `sharedFichas/${shareToken}`;
+  const dateObj = new Date(`${toInputDateUTC(record.dataInicio)}T00:00:00Z`);
+
+  const cleanDiario = (record.diario || []).slice(0, 100).map((d) => ({
+    titulo: String(d.titulo || '').trim().slice(0, 100),
+    texto: String(d.texto || '').trim().slice(0, 600),
+    data: String(d.data || new Date().toISOString()).slice(0, 40),
+  }));
+
+  const payload = stripUndefinedDeep({
+    ownerId: uid,
+    macId: record.id,
+    numeroLote: (record.numeroLote || '').trim().slice(0, 30),
+    insp: (record.insp || record.nome || 'Criação Autoral').trim().slice(0, 120),
+    genero: record.genero,
+    casaEssencia: (record.casaEssencia || '').trim().slice(0, 120),
+    concentracao: (record.concentracao || '').trim().slice(0, 20),
+    volumeLote: (record.volumeLote || '').trim().slice(0, 40),
+    essenciaLoteMl: clampNum(record.essenciaLoteMl, 0, 1000000),
+    modoCalculoLote: record.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
+    manipulado: record.manipulado === 'peso' ? 'peso' : 'volume',
+    baseId: (record.baseId || '').trim().slice(0, 60),
+    baseNome: (record.baseNome || '').trim().slice(0, 120),
+    baseDetalhes: (record.baseDetalhes || '').trim().slice(0, 600),
+    dataInicio: Timestamp.fromDate(
+      isNaN(dateObj.getTime()) ? new Date() : dateObj
+    ),
+    diasTotais: clampInt(record.diasTotais, 1, 3650),
+    notasOlfativas: (record.notasOlfativas || [])
+      .slice(0, 40)
+      .map((n) => String(n).trim().slice(0, 80))
+      .filter(Boolean),
+    resultado: record.resultado || '',
+    notaSimilaridade: clampInt(record.notaSimilaridade, 0, 10),
+    notaProjecao: clampInt(record.notaProjecao, 0, 10),
+    notaFixacao: clampInt(record.notaFixacao, 0, 10),
+    notaMedia: clampNum(record.notaMedia, 0, 10),
+    feedback: (record.feedback || '').trim().slice(0, 2000),
+    diario: cleanDiario,
+    arquivadoHistorico: Boolean(record.arquivadoHistorico),
+    diasMaceradosFinal:
+      record.diasMaceradosFinal !== null && record.diasMaceradosFinal !== undefined
+        ? clampInt(record.diasMaceradosFinal, 0, 36500)
+        : null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    const batch = writeBatch(db);
+    if (record.shareToken && /^[a-zA-Z0-9_-]{1,128}$/.test(record.shareToken)) {
+      const oldShareRef = doc(db, 'sharedFichas', record.shareToken);
+      const oldSnap = await getDoc(oldShareRef);
+      if (oldSnap.exists()) {
+        batch.delete(oldShareRef);
+      }
+    }
+    batch.update(doc(db, 'users', uid, 'maceracoes', record.id), {
+      compartilhada: true,
+      shareToken,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'sharedFichas', shareToken), payload);
+    await batch.commit();
+    return shareToken;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function revokeMaceracaoShare(
+  uid: string,
+  macId: string,
+  shareToken?: string
+): Promise<void> {
+  const path = `users/${uid}/maceracoes/${macId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid, 'maceracoes', macId), {
+      compartilhada: false,
+      shareToken: '',
+      updatedAt: serverTimestamp(),
+    });
+    if (shareToken && /^[a-zA-Z0-9_-]{1,128}$/.test(shareToken)) {
+      const shareRef = doc(db, 'sharedFichas', shareToken);
+      const shareSnap = await getDoc(shareRef);
+      if (shareSnap.exists()) {
+        batch.delete(shareRef);
+      }
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function getSharedFichaByToken(
+  shareToken: string
+): Promise<SharedFichaRecord | null> {
+  const clean = shareToken.trim();
+  if (!clean || !/^[a-zA-Z0-9_-]{1,128}$/.test(clean)) {
+    return null;
+  }
+  const snap = await getDoc(doc(db, 'sharedFichas', clean));
+  if (!snap.exists()) {
+    return null;
+  }
+  const r = snap.data();
+  const genero: SharedFichaRecord['genero'] =
+    r.genero === 'feminino' ||
+    r.genero === 'masculino' ||
+    r.genero === 'compartilhado'
+      ? r.genero
+      : 'compartilhado';
+  const resultado: SharedFichaRecord['resultado'] =
+    r.resultado === 'aprovado' || r.resultado === 'reprovado' ? r.resultado : '';
+
+  return {
+    shareToken: snap.id,
+    macId: String(r.macId || ''),
+    numeroLote: String(r.numeroLote || ''),
+    insp: String(r.insp || ''),
+    genero,
+    casaEssencia: String(r.casaEssencia || ''),
+    concentracao: String(r.concentracao || ''),
+    volumeLote: String(r.volumeLote || ''),
+    essenciaLoteMl: Number(r.essenciaLoteMl || 0),
+    modoCalculoLote: r.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
+    manipulado: r.manipulado === 'peso' ? 'peso' : 'volume',
+    baseId: String(r.baseId || ''),
+    baseNome: String(r.baseNome || ''),
+    baseDetalhes: String(r.baseDetalhes || ''),
+    dataInicio: toInputDateUTC(toIsoString(r.dataInicio)),
+    diasTotais: Number(r.diasTotais || 30),
+    notasOlfativas: Array.isArray(r.notasOlfativas)
+      ? r.notasOlfativas.map((n: unknown) => String(n))
+      : [],
+    resultado,
+    notaSimilaridade: Number(r.notaSimilaridade || 0),
+    notaProjecao: Number(r.notaProjecao || 0),
+    notaFixacao: Number(r.notaFixacao || 0),
+    notaMedia: Number(r.notaMedia || 0),
+    feedback: String(r.feedback || ''),
+    diario: Array.isArray(r.diario)
+      ? r.diario.map((entry: Record<string, unknown>) => ({
+          titulo: String(entry?.titulo || ''),
+          texto: String(entry?.texto || ''),
+          data: toIsoString(entry?.data),
+        }))
+      : [],
+    arquivadoHistorico: Boolean(r.arquivadoHistorico),
+    diasMaceradosFinal:
+      r.diasMaceradosFinal !== null && r.diasMaceradosFinal !== undefined
+        ? Number(r.diasMaceradosFinal)
+        : null,
+    createdAt: toIsoString(r.createdAt),
+    updatedAt: toIsoString(r.updatedAt),
+  };
 }

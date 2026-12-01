@@ -140,6 +140,8 @@
         "arquivadoHistorico": { "type": "boolean" },
         "arquivadoEm": { "type": "string", "format": "date-time" },
         "diasMaceradosFinal": { "type": "integer" },
+        "compartilhada": { "type": "boolean" },
+        "shareToken": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -184,6 +186,70 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SharedFichaRecord": {
+      "title": "SharedFichaRecord",
+      "description": "Cópia pública somente leitura (sem PII) de uma ficha de maceração identificada por token revogável.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "macId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numeroLote": { "type": "string", "maxLength": 30 },
+        "insp": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "genero": { "type": "string", "enum": ["feminino", "masculino", "compartilhado"] },
+        "casaEssencia": { "type": "string", "maxLength": 120 },
+        "concentracao": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "volumeLote": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "essenciaLoteMl": { "type": "number" },
+        "modoCalculoLote": { "type": "string", "enum": ["essencia", "lote"] },
+        "manipulado": { "type": "string", "enum": ["volume", "peso"] },
+        "baseId": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "baseNome": { "type": "string", "maxLength": 120 },
+        "baseDetalhes": { "type": "string", "maxLength": 600 },
+        "dataInicio": { "type": "string", "format": "date-time" },
+        "diasTotais": { "type": "integer" },
+        "notasOlfativas": { "type": "array" },
+        "resultado": { "type": "string", "enum": ["", "aprovado", "reprovado"] },
+        "notaSimilaridade": { "type": "integer" },
+        "notaProjecao": { "type": "integer" },
+        "notaFixacao": { "type": "integer" },
+        "notaMedia": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 2000 },
+        "diario": { "type": "array" },
+        "arquivadoHistorico": { "type": "boolean" },
+        "diasMaceradosFinal": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "macId",
+        "numeroLote",
+        "insp",
+        "genero",
+        "casaEssencia",
+        "concentracao",
+        "volumeLote",
+        "essenciaLoteMl",
+        "modoCalculoLote",
+        "manipulado",
+        "baseId",
+        "baseNome",
+        "baseDetalhes",
+        "dataInicio",
+        "diasTotais",
+        "notasOlfativas",
+        "resultado",
+        "notaSimilaridade",
+        "notaProjecao",
+        "notaFixacao",
+        "notaMedia",
+        "feedback",
+        "diario",
+        "arquivadoHistorico",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -206,6 +272,10 @@
     "/users/{userId}/maceracoes/{macId}": {
       "schema": { "$ref": "#/entities/MaceracaoRecord" },
       "description": "Lotes em maceração e histórico de macerações do usuário."
+    },
+    "/sharedFichas/{shareToken}": {
+      "schema": { "$ref": "#/entities/SharedFichaRecord" },
+      "description": "Fichas técnicas compartilhadas publicamente via token revogável (sem PII ou custos privados)."
     }
   }
 }

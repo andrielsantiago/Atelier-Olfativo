@@ -4,8 +4,11 @@ import {
   Copy,
   Edit3,
   ExternalLink,
+  Link2,
+  Link2Off,
   Plus,
   RotateCcw,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -23,8 +26,11 @@ import {
   safeExternalUrl,
 } from '../lib/costEngine';
 import {
+  buildSharedFichaUrl,
   concludeMaceracao,
   reopenMaceracao,
+  revokeMaceracaoShare,
+  shareMaceracaoFicha,
   updateMaceracaoDiario,
 } from '../lib/atelierFirestore';
 import {
@@ -43,6 +49,7 @@ interface MaceracaoFichaModalProps {
   onClose: () => void;
   onEdit: (record: MaceracaoRecord) => void;
   onDuplicate: (record: MaceracaoRecord) => void;
+  onPreviewShared?: (shareToken: string) => void;
 }
 
 export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
@@ -53,11 +60,14 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   onClose,
   onEdit,
   onDuplicate,
+  onPreviewShared,
 }) => {
   const [diarioTitulo, setDiarioTitulo] = useState('');
   const [diarioTexto, setDiarioTexto] = useState('');
   const [savingDiario, setSavingDiario] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [confirmDeleteEntryIdx, setConfirmDeleteEntryIdx] = useState<number | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -122,7 +132,12 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       data: new Date().toISOString(),
     };
     try {
-      await updateMaceracaoDiario(uid, record.id, [newEntry, ...(record.diario || [])]);
+      await updateMaceracaoDiario(
+        uid,
+        record.id,
+        [newEntry, ...(record.diario || [])],
+        record.compartilhada ? record.shareToken : undefined
+      );
       setDiarioTitulo('');
       setDiarioTexto('');
     } catch (err: any) {
@@ -137,7 +152,12 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     setSavingDiario(true);
     try {
       const next = (record.diario || []).filter((_, i) => i !== idx);
-      await updateMaceracaoDiario(uid, record.id, next);
+      await updateMaceracaoDiario(
+        uid,
+        record.id,
+        next,
+        record.compartilhada ? record.shareToken : undefined
+      );
       setConfirmDeleteEntryIdx(null);
     } catch (err: any) {
       setActionError(err?.message || 'Erro ao excluir anotação.');
@@ -151,15 +171,73 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     setStatusBusy(true);
     try {
       if (record.arquivadoHistorico) {
-        await reopenMaceracao(uid, record.id);
+        await reopenMaceracao(
+          uid,
+          record.id,
+          record.compartilhada ? record.shareToken : undefined
+        );
       } else {
-        await concludeMaceracao(uid, record.id, calc.decorridos);
+        await concludeMaceracao(
+          uid,
+          record.id,
+          calc.decorridos,
+          record.compartilhada ? record.shareToken : undefined
+        );
       }
       onClose();
     } catch (err: any) {
       setActionError(err?.message || 'Erro ao atualizar status do lote.');
     } finally {
       setStatusBusy(false);
+    }
+  };
+
+  const shareUrl =
+    record.compartilhada && record.shareToken
+      ? buildSharedFichaUrl(record.shareToken)
+      : '';
+
+  const handleGenerateShare = async () => {
+    setActionError(null);
+    setShareBusy(true);
+    try {
+      const token = await shareMaceracaoFicha(uid, record);
+      const url = buildSharedFichaUrl(token);
+      try {
+        await navigator.clipboard.writeText(url);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2500);
+      } catch {
+        // Clipboard permission optional
+      }
+    } catch (err: any) {
+      setActionError(err?.message || 'Não foi possível gerar o link da ficha.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2200);
+    } catch {
+      setActionError('Não foi possível copiar o link automaticamente.');
+    }
+  };
+
+  const handleRevokeShare = async () => {
+    setActionError(null);
+    setShareBusy(true);
+    try {
+      await revokeMaceracaoShare(uid, record.id, record.shareToken);
+      setShareCopied(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Não foi possível revogar o link.');
+    } finally {
+      setShareBusy(false);
     }
   };
 
@@ -219,6 +297,94 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 style={{ width: `${record.arquivadoHistorico ? 100 : calc.pct}%` }}
               />
             </div>
+          </div>
+
+          {/* Share & Revoke Block */}
+          <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold inline-flex items-center gap-1.5">
+                <Share2 className="w-3.5 h-3.5" />
+                Compartilhar Ficha com Outros Usuários
+              </p>
+              {record.compartilhada && record.shareToken && (
+                <span className="px-2.5 py-0.5 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 text-[10px] font-bold text-[#25D366]">
+                  Link ativo
+                </span>
+              )}
+            </div>
+
+            {record.compartilhada && record.shareToken ? (
+              <div className="space-y-2.5">
+                <p className="text-xs text-[#bbbbbb] leading-relaxed">
+                  Link somente leitura ativo para{' '}
+                  <strong className="text-[#f5d97a]">&ldquo;{record.insp}&rdquo;</strong>. O nome do seu perfume e contatos privados do fornecedor não são expostos.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    className="flex-1 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0b0b0b] font-mono text-xs text-[#f5d97a] min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyShareLink}
+                    className="px-3.5 py-2 rounded-lg bg-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {shareCopied ? 'Link Copiado!' : 'Copiar Link'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `Confira a ficha técnica de "${record.insp}" na Bancada Olfativa: ${shareUrl}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg border border-[#25D366]/60 bg-[#25D366]/12 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Enviar no WhatsApp
+                  </a>
+                  {onPreviewShared && (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewShared(record.shareToken!)}
+                      className="px-3 py-1.5 rounded-lg border border-[#4a90e2]/60 bg-[#4a90e2]/12 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      Visualizar Link
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRevokeShare}
+                    disabled={shareBusy}
+                    className="px-3 py-1.5 rounded-lg border border-[#c94a4a]/70 bg-[#c94a4a]/15 text-xs font-bold text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Link2Off className="w-3.5 h-3.5" />
+                    {shareBusy ? 'Revogando...' : 'Revogar Link'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-[#999999] leading-relaxed">
+                  Gere um link somente leitura para compartilhar a fórmula, notas e diário. Você pode revogar o acesso a qualquer momento.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleGenerateShare}
+                  disabled={shareBusy}
+                  className="px-4 py-2 rounded-lg border border-[#25D366]/70 bg-[#25D366]/15 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  {shareBusy ? 'Gerando link...' : 'Gerar & Copiar Link'}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Formula & Supplier */}
