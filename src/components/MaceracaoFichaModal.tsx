@@ -168,18 +168,18 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   const cleanWhatsapp = record.whatsappVendedor.replace(/\D/g, '');
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#171412]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-[#FAF7F2] border border-[#E4D8C5] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-[#1a1a1a] border border-[#c9a227] rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden text-[#eeeeee]">
         {/* Top bar */}
-        <div className="px-5 sm:px-7 py-4 border-b border-[#E4D8C5] bg-[#F2ECE1]/70 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-7 py-4 border-b border-[#d4af37]/25 bg-[#151515] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#6E5A49]">
+            <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#c9a227]">
               {record.numeroLote || 'LOTE'} · Inspirado em {record.insp}
             </p>
-            <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#171412] mt-0.5">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#f5d97a] mt-0.5">
               {record.nome}
             </h2>
-            <p className="text-xs text-[#5C4332] mt-1">
+            <p className="text-xs text-[#bbbbbb] mt-1">
               {record.genero} · {record.concentracao}% ·{' '}
               {record.manipulado === 'peso' ? 'Manipulado por peso' : 'Manipulado por volume'}
             </p>
@@ -187,7 +187,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border border-[#D8CBB8] text-[#5C4332] hover:bg-white cursor-pointer"
+            className="p-2 rounded-lg border border-[#3a3a3a] text-[#f5d97a] hover:bg-[#222222] cursor-pointer"
             aria-label="Fechar ficha"
           >
             <X className="w-4 h-4" />
@@ -195,25 +195,27 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
           {actionError && (
-            <div className="p-3 rounded-lg border border-[#9E3B33]/40 bg-[#9E3B33]/5 text-xs text-[#7A2720]">
+            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
               {actionError}
             </div>
           )}
 
           {/* Progress & Situation */}
-          <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-2.5">
+          <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#171412]">{situacao}</span>
-              <span className="font-mono text-xs text-[#6E5A49]">
+              <span className="text-xs font-bold text-[#f5d97a]">{situacao}</span>
+              <span className="font-mono text-xs text-[#aaaaaa]">
                 Início {formatPtBrDateUTC(record.dataInicio)} · Previsão {dataFinal.formatted}
               </span>
             </div>
-            <div className="h-2 rounded-full bg-[#F2ECE1] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] overflow-hidden">
               <div
-                className={`h-full transition-all ${
-                  record.arquivadoHistorico || calc.pronto ? 'bg-[#3F6A47]' : 'bg-[#B08D57]'
+                className={`h-full transition-all rounded-full ${
+                  record.arquivadoHistorico || calc.pronto
+                    ? 'bg-gradient-to-r from-[#25D366] to-[#4caf50]'
+                    : 'bg-gradient-to-r from-[#ff9800] to-[#ffc107]'
                 }`}
                 style={{ width: `${record.arquivadoHistorico ? 100 : calc.pct}%` }}
               />
@@ -222,16 +224,16 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
 
           {/* Formula & Supplier */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-2">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-[#6E5A49] font-medium">
+            <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-2">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold">
                 Essência & Fornecedor
               </p>
-              <p className="text-sm font-medium text-[#171412]">
+              <p className="text-sm font-bold text-white">
                 {record.essenciaNome || record.nome}
               </p>
-              <p className="text-xs text-[#5C4332]">
+              <p className="text-xs text-[#bbbbbb]">
                 Casa: {record.casaEssencia || 'Não informada'} · Custo:{' '}
-                <span className="font-mono">
+                <span className="font-mono text-[#f5d97a]">
                   {custoRes ? formatMlCost(custoRes.essenciaMl) : '—'}
                 </span>
               </p>
@@ -240,21 +242,21 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   href={externalSite}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-[#B08D57] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs text-[#7bb4f5] hover:underline"
                 >
                   <span>Abrir site do fornecedor</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               )}
               {record.tipoOnde === 'vendedor' && (record.nomeVendedor || cleanWhatsapp) && (
-                <div className="text-xs text-[#5C4332] flex flex-wrap items-center gap-2">
+                <div className="text-xs text-[#bbbbbb] flex flex-wrap items-center gap-2">
                   {record.nomeVendedor && <span>Vendedor: {record.nomeVendedor}</span>}
                   {cleanWhatsapp && (
                     <a
                       href={`https://wa.me/${cleanWhatsapp.startsWith('55') ? cleanWhatsapp : `55${cleanWhatsapp}`}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[#3F6A47] hover:underline font-medium"
+                      className="text-[#25D366] hover:underline font-bold"
                     >
                       WhatsApp ↗
                     </a>
@@ -263,18 +265,18 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               )}
             </div>
 
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-2">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-[#6E5A49] font-medium">
+            <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-2">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold">
                 Base & Rendimento do Lote
               </p>
-              <p className="text-sm font-medium text-[#171412]">
+              <p className="text-sm font-bold text-white">
                 {record.baseNome || record.baseId}
               </p>
-              <p className="text-xs text-[#5C4332] whitespace-pre-line leading-relaxed">
+              <p className="text-xs text-[#bbbbbb] whitespace-pre-line leading-relaxed">
                 {record.baseDetalhes || 'Sem detalhes da fórmula.'}
               </p>
               {custoRes?.custoLote && (
-                <div className="pt-2 border-t border-[#E4D8C5] text-xs font-mono text-[#171412]">
+                <div className="pt-2 border-t border-[#262626] text-xs font-mono text-[#25D366]">
                   Total: {formatVolumeMl(custoRes.custoLote.volumeMl)}ml (
                   {formatVolumeMl(custoRes.custoLote.volEssLote)}ml ess. +{' '}
                   {formatVolumeMl(custoRes.custoLote.volBaseLote)}ml base) ·{' '}
@@ -286,13 +288,13 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
 
           {/* Cost Breakdown Table */}
           {custoRes && (
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-3">
+            <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#6E5A49] font-medium">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold">
                   Custo Detalhado por Frasco
                 </p>
                 {custoRes.sobraRateadaAtiva && (
-                  <span className="text-[11px] font-mono text-[#5C4332]">
+                  <span className="text-[11px] font-mono text-[#25D366]">
                     Sobra de {formatVolumeMl(custoRes.sobraMl)}ml rateada nos frascos
                   </span>
                 )}
@@ -305,17 +307,17 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   return (
                     <div
                       key={tam}
-                      className="p-3 rounded-lg border border-[#E4D8C5] bg-[#FAF7F2] space-y-1.5 text-xs"
+                      className="p-3 rounded-lg border border-[#d4af37]/30 bg-[#0d0d0d] space-y-1.5 text-xs"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#171412]">
+                      <div className="flex items-center justify-between border-b border-dashed border-[#262626] pb-1.5">
+                        <span className="font-bold text-[#f5d97a]">
                           {tam}ml {qtd > 0 ? `(${qtd} un)` : ''}
                         </span>
-                        <span className="font-mono font-semibold text-[#171412]">
+                        <span className="font-serif text-base font-bold text-[#25D366]">
                           {formatCurrency(b.total)}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#6E5A49] space-y-0.5 font-mono">
+                      <div className="text-[11px] text-[#aaaaaa] space-y-0.5 font-mono">
                         <div className="flex justify-between">
                           <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
                           <span>{formatCurrency(b.custoEss)}</span>
@@ -325,7 +327,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                           <span>{formatCurrency(b.custoBase)}</span>
                         </div>
                         {b.custoRateioSobra > 0 && (
-                          <div className="flex justify-between text-[#8C6239]">
+                          <div className="flex justify-between text-[#ff9800]">
                             <span>Rateio sobra</span>
                             <span>{formatCurrency(b.custoRateioSobra)}</span>
                           </div>
@@ -344,39 +346,39 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
 
           {/* Notes & Evaluation */}
           {(record.notasOlfativas.length > 0 || record.notaMedia > 0 || record.feedback) && (
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-3">
+            <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-3">
               {record.notasOlfativas.length > 0 && (
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.12em] text-[#6E5A49] font-medium mb-1">
+                  <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold mb-1">
                     Notas Olfativas
                   </p>
-                  <p className="text-xs text-[#171412]">
+                  <p className="text-xs text-[#eeeeee]">
                     {record.notasOlfativas.join(' · ')}
                   </p>
                 </div>
               )}
               {record.notaMedia > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#E4D8C5] text-xs font-mono">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#262626] text-xs font-mono">
                   <div>
-                    <span className="text-[#6E5A49]">Similaridade: </span>
+                    <span className="text-[#888888]">Similaridade: </span>
                     <strong>{record.notaSimilaridade}/10</strong>
                   </div>
                   <div>
-                    <span className="text-[#6E5A49]">Projeção: </span>
+                    <span className="text-[#888888]">Projeção: </span>
                     <strong>{record.notaProjecao}/10</strong>
                   </div>
                   <div>
-                    <span className="text-[#6E5A49]">Fixação: </span>
+                    <span className="text-[#888888]">Fixação: </span>
                     <strong>{record.notaFixacao}/10</strong>
                   </div>
                   <div>
-                    <span className="text-[#6E5A49]">Média: </span>
-                    <strong className="text-[#B08D57]">{record.notaMedia.toFixed(1)}/10</strong>
+                    <span className="text-[#888888]">Média: </span>
+                    <strong className="text-[#f5d97a]">{record.notaMedia.toFixed(1)}/10</strong>
                   </div>
                 </div>
               )}
               {record.feedback && (
-                <p className="text-xs text-[#5C4332] pt-2 border-t border-[#E4D8C5] whitespace-pre-line">
+                <p className="text-xs text-[#cccccc] pt-2 border-t border-[#262626] whitespace-pre-line">
                   {record.feedback}
                 </p>
               )}
@@ -384,8 +386,8 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
           )}
 
           {/* Diário de Maceração */}
-          <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+          <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               Diário de Maceração ({(record.diario || []).length})
             </h3>
 
@@ -396,19 +398,19 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   value={diarioTitulo}
                   onChange={(e) => setDiarioTitulo(e.target.value)}
                   placeholder={`Dia ${calc.decorridos} de maceração`}
-                  className="sm:col-span-4 px-3 py-2 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                  className="sm:col-span-4 px-3 py-2 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
                 />
                 <input
                   type="text"
                   value={diarioTexto}
                   onChange={(e) => setDiarioTexto(e.target.value)}
                   placeholder="Registre evolução de cor, aroma, testes na pele..."
-                  className="sm:col-span-6 px-3 py-2 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                  className="sm:col-span-6 px-3 py-2 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
                 />
                 <button
                   type="submit"
                   disabled={savingDiario || !diarioTexto.trim()}
-                  className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] disabled:opacity-50 inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-50 inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Registrar
@@ -417,7 +419,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             </form>
 
             {(record.diario || []).length === 0 ? (
-              <p className="text-xs text-[#8C7A68]">
+              <p className="text-xs text-[#777777]">
                 Nenhuma anotação registrada ainda para este lote.
               </p>
             ) : (
@@ -425,16 +427,16 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 {(record.diario || []).map((entry, idx) => (
                   <div
                     key={`${entry.data}_${idx}`}
-                    className="p-3 rounded-lg border border-[#E4D8C5] bg-[#FAF7F2] flex items-start justify-between gap-3"
+                    className="p-3 rounded-lg border border-[#2a2a2a] bg-[#0b0b0b] flex items-start justify-between gap-3"
                   >
                     <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-[#171412]">
+                      <p className="text-xs font-bold text-[#f5d97a]">
                         {entry.titulo}{' '}
-                        <span className="font-mono font-normal text-[#8C7A68] ml-1">
+                        <span className="font-mono font-normal text-[#888888] ml-1">
                           {formatPtBrDateUTC(entry.data)}
                         </span>
                       </p>
-                      <p className="text-xs text-[#5C4332]">{entry.texto}</p>
+                      <p className="text-xs text-[#cccccc]">{entry.texto}</p>
                     </div>
                     {confirmDeleteEntryIdx === idx ? (
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -442,14 +444,14 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                           type="button"
                           onClick={() => handleDeleteDiario(idx)}
                           disabled={savingDiario}
-                          className="px-2 py-1 rounded bg-[#9E3B33] text-white text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#c94a4a] text-white text-[11px] font-bold cursor-pointer"
                         >
                           Excluir
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteEntryIdx(null)}
-                          className="px-2 py-1 rounded border border-[#D8CBB8] text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded border border-[#444444] text-[#cccccc] text-[11px] cursor-pointer"
                         >
                           Cancelar
                         </button>
@@ -458,7 +460,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteEntryIdx(idx)}
-                        className="p-1 text-[#8C7A68] hover:text-[#9E3B33] cursor-pointer"
+                        className="p-1 text-[#777777] hover:text-[#ff6b6b] cursor-pointer"
                         aria-label="Excluir anotação"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -472,12 +474,12 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#E4D8C5] bg-[#F2ECE1]/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopyFicha}
-              className="px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#FAF7F2] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'Ficha Copiada!' : 'Copiar Ficha'}
@@ -488,7 +490,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onDuplicate(record);
               }}
-              className="px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#FAF7F2] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-bold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
               Duplicar Lote
             </button>
@@ -498,7 +500,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onEdit(record);
               }}
-              className="px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#FAF7F2] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Editar
@@ -509,7 +511,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             type="button"
             onClick={handleConcludeOrReopen}
             disabled={statusBusy}
-            className="px-4 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-full bg-[#25D366] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
           >
             {record.arquivadoHistorico ? (
               <>

@@ -162,19 +162,19 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d4af37]/25 pb-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[#6E5A49] font-medium">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
             Projeção de Rendimento & Custo Unitário
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#171412] mt-1">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#f5d97a] mt-1">
             Simulador de Custos
           </h1>
         </div>
         <button
           type="button"
           onClick={handleEnviarParaMaceracao}
-          className="px-4 py-2.5 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] inline-flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>Usar em Nova Maceração</span>
           <ArrowRight className="w-4 h-4" />
@@ -183,15 +183,15 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
 
       {/* Warning banner for missing config prices */}
       {simulacao.faltas.length > 0 && (
-        <div className="p-4 rounded-xl border border-[#B08D57]/50 bg-[#B08D57]/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5C4332]">
+        <div className="p-4 rounded-xl border border-[#ff9800]/60 bg-[#ff9800]/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#ffb74d]">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#8C6239] shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[#ff9800] shrink-0" />
             <span>Pendências de preço: {simulacao.faltas.join(' · ')}</span>
           </div>
           <button
             type="button"
             onClick={onGoToCustos}
-            className="px-3 py-1.5 rounded-lg border border-[#B08D57] bg-white text-[#171412] font-medium hover:bg-[#FAF7F2] cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#151515] text-[#f5d97a] font-bold hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
           >
             Configurar em Insumos → Custos
           </button>
@@ -201,23 +201,23 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
       {/* Inputs Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Formula & Essence */}
-        <div className="lg:col-span-6 p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
+        <div className="lg:col-span-6 p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-4">
           <div className="flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-[#B08D57]" />
-            <h2 className="font-serif text-xl font-semibold text-[#171412]">
+            <Calculator className="w-4 h-4 text-[#c9a227]" />
+            <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
               Essência, Base & Concentração
             </h2>
           </div>
 
           {essenciasDisponiveis.length > 0 && (
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Importar essência já comprada (opcional)
               </label>
               <select
                 value={selectedInsumoKey}
                 onChange={(e) => handleImportarEssencia(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-[#FAF7F2] text-xs text-[#171412]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
               >
                 <option value="">Preencher valores manualmente...</option>
                 {essenciasDisponiveis.map((es) => (
@@ -233,13 +233,13 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Valor pago na essência
               </label>
               <CurrencyInput value={essenciaValorPago} onChange={setEssenciaValorPago} />
             </div>
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Qtd comprada (ml ou g)
               </label>
               <input
@@ -250,23 +250,27 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 onChange={(e) =>
                   setEssenciaQtdCompradaMl(Math.max(0, Number(e.target.value || 0)))
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
               />
             </div>
-            <div className="p-2.5 rounded-lg border border-[#E4D8C5] bg-[#FAF7F2] flex flex-col justify-center">
-              <span className="text-[11px] text-[#6E5A49]">Custo por ml</span>
-              <span className="font-mono text-sm font-semibold text-[#171412]">
+            <div className="p-2.5 rounded-lg border border-[#2a2a2a] bg-[#111111] flex flex-col justify-center">
+              <span className="text-[10px] uppercase tracking-wider text-[#888888] font-semibold">
+                Custo por ml
+              </span>
+              <span className="font-mono text-sm font-bold text-[#25D366] tabular-nums">
                 {formatMlCost(essenciaCustoPorMl)}
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-[#6E5A49] mb-1">Base utilizada</label>
+            <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+              Base utilizada
+            </label>
             <select
               value={baseId}
               onChange={(e) => setBaseId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412]"
+              className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
             >
               {BASES_MAC.filter((b) => b.id !== 'propria').map((b) => {
                 const c = calcularCustoBaseMac(b.id, costConfig, indice, null);
@@ -281,7 +285,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Concentração (%)
               </label>
               <div className="flex items-center gap-1.5">
@@ -290,10 +294,10 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                     key={pct}
                     type="button"
                     onClick={() => setConcentracao(pct)}
-                    className={`px-2.5 py-2 rounded-lg border font-mono text-xs cursor-pointer ${
+                    className={`px-2.5 py-2 rounded-lg border font-mono text-xs font-bold cursor-pointer transition-colors ${
                       concentracao === pct
-                        ? 'bg-[#171412] text-white border-[#171412]'
-                        : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                        : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                     }`}
                   >
                     {pct}%
@@ -303,13 +307,13 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                   type="text"
                   value={concentracao}
                   onChange={(e) => setConcentracao(e.target.value)}
-                  className="w-20 px-2.5 py-2 rounded-lg border border-[#D8CBB8] font-mono text-sm text-[#171412]"
+                  className="w-20 px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Essência usada neste lote (ml)
               </label>
               <input
@@ -320,41 +324,47 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 onChange={(e) =>
                   setEssenciaUsadaLoteMl(Math.max(0, Number(e.target.value || 0)))
                 }
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
               />
             </div>
           </div>
         </div>
 
         {/* Right: Yield + Bottle Allocator */}
-        <div className="lg:col-span-6 p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
-          <h2 className="font-serif text-xl font-semibold text-[#171412]">
+        <div className="lg:col-span-6 p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-4">
+          <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
             Rendimento do Lote & Envase
           </h2>
 
           {simulacao.custoLote ? (
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-[#F2ECE1]/70 grid grid-cols-3 gap-3 text-xs">
+            <div className="p-4 rounded-xl border border-[#c9a227]/40 bg-gradient-to-br from-[#c9a227]/10 to-[#111111] grid grid-cols-3 gap-3 text-xs">
               <div>
-                <span className="text-[#6E5A49] block">Perfume total</span>
-                <span className="font-mono text-lg font-semibold text-[#171412] tabular-nums">
+                <span className="text-[10px] uppercase tracking-wider text-[#999999] block font-semibold">
+                  Perfume total
+                </span>
+                <span className="font-mono text-lg font-bold text-[#f5d97a] tabular-nums">
                   {formatVolumeMl(simulacao.custoLote.volumeMl)}ml
                 </span>
               </div>
               <div>
-                <span className="text-[#6E5A49] block">Base necessária</span>
-                <span className="font-mono text-lg font-semibold text-[#171412] tabular-nums">
+                <span className="text-[10px] uppercase tracking-wider text-[#999999] block font-semibold">
+                  Base necessária
+                </span>
+                <span className="font-mono text-lg font-bold text-[#eeeeee] tabular-nums">
                   {formatVolumeMl(simulacao.custoLote.volBaseLote)}ml
                 </span>
               </div>
               <div>
-                <span className="text-[#6E5A49] block">Custo líquido</span>
-                <span className="font-mono text-lg font-semibold text-[#171412] tabular-nums">
+                <span className="text-[10px] uppercase tracking-wider text-[#999999] block font-semibold">
+                  Custo líquido
+                </span>
+                <span className="font-mono text-lg font-bold text-[#25D366] tabular-nums">
                   {formatCurrency(simulacao.custoLote.totalLiquido)}
                 </span>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-[#FAF7F2] text-xs text-[#6E5A49]">
+            <div className="p-4 rounded-xl border border-[#2a2a2a] bg-[#111111] text-xs text-[#999999]">
               Informe concentração e quantidade de essência para ver o rendimento do lote.
             </div>
           )}
@@ -365,16 +375,16 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
               return (
                 <div
                   key={tam}
-                  className="p-3 rounded-lg border border-[#E4D8C5] bg-[#FAF7F2] space-y-2"
+                  className="p-3 rounded-lg border border-[#2a2a2a] bg-[#111111] space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-[#171412]">
+                    <span className="font-mono text-xs font-bold text-[#f5d97a]">
                       {tam}ml
                     </span>
                     <button
                       type="button"
                       onClick={() => handleMaxFrasco(tam)}
-                      className="px-1.5 py-0.5 rounded border border-[#D8CBB8] bg-white text-[10px] font-medium text-[#5C4332] hover:bg-[#F2ECE1] cursor-pointer"
+                      className="px-2 py-0.5 rounded border border-[#c9a227]/60 bg-[#c9a227]/15 text-[10px] font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
                     >
                       Máx
                     </button>
@@ -389,7 +399,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                         [key]: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                       }))
                     }
-                    className="w-full px-2 py-1 rounded border border-[#D8CBB8] bg-white font-mono text-xs"
+                    className="w-full px-2 py-1.5 rounded border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
                   />
                   {frascosDisponiveis.length > 0 && (
                     <select
@@ -397,7 +407,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                       onChange={(e) =>
                         setFrascosCustom((prev) => ({ ...prev, [key]: e.target.value }))
                       }
-                      className="w-full px-1.5 py-1 rounded border border-[#D8CBB8] bg-white text-[10px] text-[#5C4332]"
+                      className="w-full px-1.5 py-1.5 rounded border border-[#3a3a3a] bg-[#0d0d0d] text-[10px] text-[#cccccc] focus:outline-none focus:border-[#c9a227]"
                     >
                       <option value="">Padrão {tam}ml</option>
                       {frascosDisponiveis.map((f) => (
@@ -413,26 +423,31 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           </div>
 
           {simulacao.volumeEnvasado > 0 && (
-            <div className="p-3 rounded-lg border border-[#E4D8C5] bg-[#FAF7F2] space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                <span>
-                  Envasado: <strong>{formatVolumeMl(simulacao.volumeEnvasado)}ml</strong>
+            <div className="p-3 rounded-lg border border-[#2a2a2a] bg-[#111111] space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
+                <span className="text-[#cccccc]">
+                  Envasado:{' '}
+                  <strong className="text-[#f5d97a]">
+                    {formatVolumeMl(simulacao.volumeEnvasado)}ml
+                  </strong>
                 </span>
                 <span
                   className={
-                    simulacao.sobraMl < 0 ? 'text-[#9E3B33] font-semibold' : ''
+                    simulacao.sobraMl < 0
+                      ? 'text-[#ff6b6b] font-bold'
+                      : 'text-[#25D366] font-semibold'
                   }
                 >
                   Sobra: {formatVolumeMl(simulacao.sobraMl)}ml (
                   {formatCurrency(simulacao.custoSobra)})
                 </span>
               </div>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[#171412]">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-[#eeeeee]">
                 <input
                   type="checkbox"
                   checked={absorverSobraCusto}
                   onChange={(e) => setAbsorverSobraCusto(e.target.checked)}
-                  className="accent-[#171412]"
+                  className="accent-[#c9a227]"
                 />
                 <span>Jogar sobra do líquido no custo dos frascos</span>
               </label>
@@ -440,14 +455,14 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-            <span className="text-[#6E5A49]">Exibir tamanhos:</span>
+            <span className="text-[#999999]">Exibir tamanhos:</span>
             {([30, 50, 100] as TamanhoML[]).map((tam) => (
-              <label key={tam} className="inline-flex items-center gap-1.5 cursor-pointer">
+              <label key={tam} className="inline-flex items-center gap-1.5 cursor-pointer text-[#eeeeee]">
                 <input
                   type="checkbox"
                   checked={tamanhosAtivos.includes(tam)}
                   onChange={() => handleToggleTamanho(tam)}
-                  className="accent-[#171412]"
+                  className="accent-[#c9a227]"
                 />
                 <span className="font-mono">{tam}ml</span>
               </label>
@@ -463,62 +478,64 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           return (
             <div
               key={tam}
-              className="p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-3"
+              className="p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-3"
             >
-              <div className="flex items-baseline justify-between border-b border-[#E4D8C5] pb-3">
+              <div className="flex items-baseline justify-between border-b border-[#2a2a2a] pb-3">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.12em] text-[#6E5A49]">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227] font-semibold">
                     Frasco Final
                   </p>
-                  <h3 className="font-serif text-2xl font-semibold text-[#171412]">
+                  <h3 className="font-serif text-2xl font-bold text-[#f5d97a]">
                     {tam} ml
                   </h3>
                 </div>
                 <div className="text-right">
-                  <span className="text-[11px] text-[#6E5A49] block">Custo total</span>
-                  <span className="font-mono text-2xl font-semibold text-[#171412] tabular-nums">
+                  <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
+                    Custo total
+                  </span>
+                  <span className="font-mono text-2xl font-bold text-[#25D366] tabular-nums">
                     {formatCurrency(b.total)}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5 text-xs font-mono">
-                <div className="flex justify-between text-[#5C4332]">
+              <div className="space-y-1.5 text-xs font-mono tabular-nums">
+                <div className="flex justify-between text-[#bbbbbb]">
                   <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
                   <span>{formatCurrency(b.custoEss)}</span>
                 </div>
-                <div className="flex justify-between text-[#5C4332]">
+                <div className="flex justify-between text-[#bbbbbb]">
                   <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
                   <span>{formatCurrency(b.custoBase)}</span>
                 </div>
                 {b.custoRateioSobra > 0 && (
-                  <div className="flex justify-between text-[#8C6239]">
+                  <div className="flex justify-between text-[#ff9800]">
                     <span>Rateio da sobra</span>
                     <span>{formatCurrency(b.custoRateioSobra)}</span>
                   </div>
                 )}
-                <div className="flex justify-between font-semibold text-[#171412] pt-1 border-t border-[#E4D8C5]/60">
+                <div className="flex justify-between font-bold text-[#f5d97a] pt-1.5 border-t border-[#2a2a2a]">
                   <span>Total líquido</span>
                   <span>{formatCurrency(b.custoLiquido)}</span>
                 </div>
-                <div className="flex justify-between text-[#5C4332] pt-1">
+                <div className="flex justify-between text-[#bbbbbb] pt-1">
                   <span>Frasco {tam}ml</span>
                   <span>{formatCurrency(b.custoFrasco)}</span>
                 </div>
-                <div className="flex justify-between text-[#5C4332]">
+                <div className="flex justify-between text-[#bbbbbb]">
                   <span>Caixa</span>
                   <span>{formatCurrency(b.custoCaixa)}</span>
                 </div>
-                <div className="flex justify-between text-[#5C4332]">
+                <div className="flex justify-between text-[#bbbbbb]">
                   <span>Etiqueta</span>
                   <span>{formatCurrency(b.custoEtiqueta)}</span>
                 </div>
-                <div className="flex justify-between text-[#5C4332]">
+                <div className="flex justify-between text-[#bbbbbb]">
                   <span>Sacola</span>
                   <span>{formatCurrency(b.custoSacola)}</span>
                 </div>
                 {b.extras.map((ex) => (
-                  <div key={ex.itemKey} className="flex justify-between text-[#5C4332]">
+                  <div key={ex.itemKey} className="flex justify-between text-[#bbbbbb]">
                     <span>{ex.nome}</span>
                     <span>{formatCurrency(ex.custoUn)}</span>
                   </div>

@@ -178,26 +178,26 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#171412]/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-[#FAF7F2] border border-[#E4D8C5] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-[#1a1a1a] border border-[#c9a227] rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-[0_20px_60px_rgba(201,162,39,0.22)]">
         {/* Header */}
-        <div className="px-5 sm:px-7 py-4 border-b border-[#E4D8C5] bg-[#F2ECE1]/70 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-7 py-4 border-b border-[#d4af37]/25 bg-[#151515] flex items-center justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[#6E5A49] font-medium">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
               {editingCompra
                 ? 'Editar Compra'
                 : repeatSource
                   ? 'Repetir Compra Anterior'
                   : 'Nova Nota / Compra de Insumos'}
             </p>
-            <h2 className="font-serif text-2xl font-semibold text-[#171412]">
+            <h2 className="font-serif text-2xl font-bold text-[#f5d97a]">
               {editingCompra ? editingCompra.fornecedor : 'Registrar Compra'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border border-[#D8CBB8] text-[#5C4332] hover:bg-white cursor-pointer"
+            className="p-2 rounded-lg border border-[#444444] text-[#c9a227] hover:bg-[#c9a227]/15 cursor-pointer"
             aria-label="Fechar"
           >
             <X className="w-4 h-4" />
@@ -207,7 +207,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
           {error && (
-            <div className="p-3 rounded-lg border border-[#9E3B33]/40 bg-[#9E3B33]/5 text-xs text-[#7A2720]">
+            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
               {error}
             </div>
           )}
@@ -215,14 +215,16 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
           {/* Fornecedor & Data */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-5">
-              <label className="block text-xs text-[#6E5A49] mb-1">Fornecedor / Loja</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Fornecedor / Loja
+              </label>
               <input
                 type="text"
                 list="fornecedores-insumo-list"
                 value={fornecedor}
                 onChange={(e) => setFornecedor(e.target.value)}
                 placeholder="Ex.: Império das Essências"
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
               />
               <datalist id="fornecedores-insumo-list">
                 {fornecedoresExistentes.map((f) => (
@@ -231,16 +233,18 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               </datalist>
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-xs text-[#6E5A49] mb-1">Data da Compra</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Data da Compra
+              </label>
               <input
                 type="date"
                 value={dataCompra}
                 onChange={(e) => setDataCompra(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
               />
             </div>
             <div className="sm:col-span-4">
-              <label className="block text-xs text-[#6E5A49] mb-1">
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Link do pedido (opcional)
               </label>
               <input
@@ -248,21 +252,21 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
                 placeholder="https://..."
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
               />
             </div>
           </div>
 
           {/* Items list */}
-          <div className="space-y-3 pt-2 border-t border-[#E4D8C5]">
+          <div className="space-y-3 pt-3 border-t border-[#d4af37]/25">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
                 Itens da Compra ({itens.length})
               </h3>
               <button
                 type="button"
                 onClick={() => setItens((prev) => [...prev, emptyItem()])}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#F2ECE1] cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Adicionar item
@@ -286,11 +290,11 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 return (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl border border-[#E4D8C5] bg-white space-y-2"
+                    className="p-3.5 rounded-xl border border-[#333333] bg-[#151515] space-y-2"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                       <div className="sm:col-span-4">
-                        <label className="block text-[11px] text-[#6E5A49] mb-1">
+                        <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Nome do Item *
                         </label>
                         <input
@@ -299,11 +303,11 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                           value={it.nome}
                           onChange={(e) => handleUpdateItem(idx, { nome: e.target.value })}
                           placeholder="Ex.: Álcool 96 GL / Essência Bleu"
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs text-[#171412]"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <label className="block text-[11px] text-[#6E5A49] mb-1">
+                        <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Categoria
                         </label>
                         <select
@@ -313,7 +317,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                               categoria: e.target.value as InsumoCategoriaId,
                             })
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs text-[#171412] bg-[#FAF7F2]"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
                         >
                           {CATEGORIAS_INSUMO_ITEM.map((c) => (
                             <option key={c.id} value={c.id}>
@@ -323,7 +327,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                         </select>
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] text-[#6E5A49] mb-1">
+                        <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Quantidade
                         </label>
                         <input
@@ -333,11 +337,11 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                             handleUpdateItem(idx, { quantidade: e.target.value })
                           }
                           placeholder="100ml, 50un..."
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] font-mono text-xs text-[#171412]"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] text-[#6E5A49] mb-1">
+                        <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Valor (R$)
                         </label>
                         <CurrencyInput
@@ -353,7 +357,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                             setItens((prev) => prev.filter((_, i) => i !== idx))
                           }
                           disabled={itens.length <= 1}
-                          className="p-2 text-[#9E3B33] hover:bg-[#9E3B33]/10 rounded-lg disabled:opacity-30 cursor-pointer"
+                          className="p-2 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded-lg disabled:opacity-30 cursor-pointer"
                           aria-label="Remover item"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -361,7 +365,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                       </div>
                     </div>
                     {custoUnit > 0 && parsed && (
-                      <p className="text-[11px] font-mono text-[#5C4332]">
+                      <p className="text-[11px] font-mono text-[#25D366] tabular-nums">
                         Custo unitário bruto:{' '}
                         {parsed.tipo === 'unidade'
                           ? `${formatCurrency(custoUnit)}/un`
@@ -375,25 +379,31 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
           </div>
 
           {/* Frete, Desconto & Pagamento */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-[#E4D8C5]">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-[#d4af37]/25">
             <div className="sm:col-span-3">
-              <label className="block text-xs text-[#6E5A49] mb-1">Frete</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Frete
+              </label>
               <CurrencyInput value={frete} onChange={setFrete} />
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-xs text-[#6E5A49] mb-1">Desconto</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Desconto
+              </label>
               <CurrencyInput value={desconto} onChange={setDesconto} />
             </div>
             <div className="sm:col-span-6">
-              <label className="block text-xs text-[#6E5A49] mb-1">Pagamento</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Pagamento
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setFormaPagamento('pix')}
-                  className={`py-2 rounded-lg border text-xs font-medium cursor-pointer ${
+                  className={`py-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                     formaPagamento === 'pix'
-                      ? 'bg-[#171412] text-white border-[#171412]'
-                      : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                      : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                   }`}
                 >
                   PIX / À vista
@@ -401,10 +411,10 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFormaPagamento('cartao')}
-                  className={`py-2 rounded-lg border text-xs font-medium cursor-pointer ${
+                  className={`py-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                     formaPagamento === 'cartao'
-                      ? 'bg-[#171412] text-white border-[#171412]'
-                      : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                      : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                   }`}
                 >
                   Cartão
@@ -414,13 +424,15 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
           </div>
 
           {formaPagamento === 'cartao' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl border border-[#E4D8C5] bg-white">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl border border-[#333333] bg-[#151515]">
               <div>
-                <label className="block text-[11px] text-[#6E5A49] mb-1">Banco / Cartão</label>
+                <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
+                  Banco / Cartão
+                </label>
                 <select
                   value={cartaoBanco}
                   onChange={(e) => setCartaoBanco(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                 >
                   {CARTAO_BANCOS.map((b) => (
                     <option key={b} value={b}>
@@ -430,7 +442,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-[#6E5A49] mb-1">Modalidade</label>
+                <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
+                  Modalidade
+                </label>
                 <select
                   value={cartaoModalidade}
                   onChange={(e) =>
@@ -438,7 +452,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                       e.target.value === 'parcelado' ? 'parcelado' : 'avista'
                     )
                   }
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                 >
                   <option value="avista">À vista</option>
                   <option value="parcelado">Parcelado</option>
@@ -446,11 +460,13 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               </div>
               {cartaoModalidade === 'parcelado' && (
                 <div>
-                  <label className="block text-[11px] text-[#6E5A49] mb-1">Parcelas</label>
+                  <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
+                    Parcelas
+                  </label>
                   <select
                     value={parcelas}
                     onChange={(e) => setParcelas(Number(e.target.value))}
-                    className="w-full px-2.5 py-2 rounded-lg border border-[#D8CBB8] font-mono text-xs bg-[#FAF7F2]"
+                    className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] font-mono text-xs text-[#f5d97a] bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                   >
                     {Array.from({ length: 23 }, (_, i) => i + 2).map((p) => (
                       <option key={p} value={p}>
@@ -464,7 +480,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs text-[#6E5A49] mb-1">
+            <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
               Observações (opcional)
             </label>
             <textarea
@@ -472,24 +488,24 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               value={obs}
               onChange={(e) => setObs(e.target.value)}
               placeholder="Detalhes do lote, nota fiscal, validade..."
-              className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs text-[#171412]"
+              className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
             />
           </div>
         </form>
 
         {/* Footer with live receipt summary */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#E4D8C5] bg-[#F2ECE1]/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="text-xs font-mono text-[#171412]">
-            <span className="text-[#6E5A49]">Itens: {formatCurrency(subtotal)}</span>
+        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="text-xs font-mono text-[#eeeeee] tabular-nums">
+            <span className="text-[#999999]">Itens: {formatCurrency(subtotal)}</span>
             {frete > 0 && (
-              <span className="text-[#6E5A49] ml-2">+ Frete {formatCurrency(frete)}</span>
+              <span className="text-[#999999] ml-2">+ Frete {formatCurrency(frete)}</span>
             )}
             {desconto > 0 && (
-              <span className="text-[#3F6A47] ml-2">
+              <span className="text-[#25D366] ml-2">
                 - Desc. {formatCurrency(desconto)}
               </span>
             )}
-            <span className="ml-3 font-semibold">
+            <span className="ml-3 font-bold text-[#f5d97a]">
               Total: {formatCurrency(totalCompra)}
             </span>
           </div>
@@ -498,7 +514,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#5C4332] hover:bg-[#FAF7F2] cursor-pointer"
+              className="px-4 py-2 rounded-full border border-[#555555] bg-transparent text-xs font-semibold text-[#cccccc] hover:bg-[#222222] cursor-pointer"
             >
               Cancelar
             </button>
@@ -506,7 +522,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="px-5 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
             >
               {saving
                 ? 'Salvando...'

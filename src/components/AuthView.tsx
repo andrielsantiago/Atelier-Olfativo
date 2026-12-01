@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
-import atelierFlaconImg from '../assets/images/atelier_flacon_showcase_1795373579845.jpg';
+import flaconObsidianImg from '../assets/images/bancada_obsidian_flacon_1796112675134.jpg';
 
 export const AuthView: React.FC = () => {
   const [loading, setLoading] = useState(false);
@@ -35,62 +35,62 @@ export const AuthView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#171412] flex flex-col lg:flex-row">
-      {/* Editorial Imagery Column */}
-      <div className="lg:w-1/2 bg-[#F2ECE1] border-b lg:border-b-0 lg:border-r border-[#E4D8C5] relative flex flex-col justify-between p-8 lg:p-14">
+    <div className="min-h-screen bg-[#0d0d0d] text-[#eeeeee] flex flex-col lg:flex-row">
+      {/* Dark Luxury Imagery Column */}
+      <div className="lg:w-1/2 bg-[#141414] border-b lg:border-b-0 lg:border-r border-[#d4af37]/25 relative flex flex-col justify-between p-8 lg:p-14">
         <div>
-          <p className="text-xs tracking-[0.18em] uppercase text-[#6E5A49] font-medium">
-            Atelier Olfativo
+          <p className="text-xs tracking-[0.18em] uppercase text-[#c9a227] font-semibold">
+            Bancada Olfativa
           </p>
-          <h1 className="font-serif text-4xl lg:text-5xl font-semibold text-[#171412] mt-4 leading-[1.12] max-w-lg">
+          <h1 className="font-serif text-4xl lg:text-5xl font-bold text-[#f5d97a] mt-4 leading-[1.12] max-w-lg">
             Gestão de Perfumaria Artesanal
           </h1>
-          <p className="text-sm lg:text-base text-[#5C4332] mt-4 max-w-md leading-relaxed">
-            Bancada de controle para perfumistas independentes: acompanhe lotes
+          <p className="text-sm lg:text-base text-[#bbbbbb] mt-4 max-w-md leading-relaxed">
+            Painel de precisão para perfumistas independentes: acompanhe lotes
             em maceração, registre compras de insumos com custo unitário real e
             simule custos por frasco e lote.
           </p>
         </div>
 
-        <div className="my-8 lg:my-10 overflow-hidden rounded-xl border border-[#E4D8C5] bg-[#FAF7F2] aspect-[4/3] max-h-[380px] w-full">
+        <div className="my-8 lg:my-10 overflow-hidden rounded-xl border border-[#d4af37]/30 bg-[#0d0d0d] aspect-[4/3] max-h-[380px] w-full">
           {!imgError ? (
             <img
-              src={atelierFlaconImg}
-              alt="Frasco minimalista de alta perfumaria sobre pedra travertino"
+              src={flaconObsidianImg}
+              alt="Frasco minimalista de vidro escuro e tampa dourada sobre pedra obsidiana"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#F2ECE1] to-[#E4D8C5] p-8 text-center">
+            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1a1a1a] to-[#0d0d0d] p-8 text-center">
               <div>
-                <p className="font-serif text-2xl text-[#3B2B20]">Atelier Olfativo</p>
-                <p className="text-xs text-[#6E5A49] mt-1">Alta Perfumaria Artesanal</p>
+                <p className="font-serif text-2xl text-[#f5d97a]">Bancada Olfativa</p>
+                <p className="text-xs text-[#888888] mt-1">Alta Perfumaria Artesanal</p>
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6E5A49]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#999999]">
           <span>Maceração e diário de lotes</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[#c9a227]">·</span>
           <span>Insumos e custo de bases</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[#c9a227]">·</span>
           <span>Simulador de custos</span>
         </div>
       </div>
 
       {/* Authentication Column */}
-      <div className="lg:w-1/2 flex items-center justify-center p-6 sm:p-10 lg:p-16">
-        <div className="w-full max-w-md space-y-6">
+      <div className="lg:w-1/2 flex items-center justify-center p-6 sm:p-10 lg:p-16 bg-[#0d0d0d]">
+        <div className="w-full max-w-md space-y-6 bg-[#151515] border border-[#c9a227]/45 rounded-xl p-6 sm:p-8">
           <div>
-            <p className="text-xs tracking-[0.16em] uppercase text-[#6E5A49] font-medium">
+            <p className="text-xs tracking-[0.16em] uppercase text-[#c9a227] font-semibold">
               Acesso Seguro
             </p>
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#171412] mt-2">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#f5d97a] mt-2">
               Acesse sua bancada
             </h2>
-            <p className="text-sm text-[#6E5A49] mt-2 leading-relaxed">
+            <p className="text-sm text-[#aaaaaa] mt-2 leading-relaxed">
               Entre com sua conta Google para manter suas macerações, compras de
               insumos, custos de bases e simulações sincronizados com privacidade
               individual.
@@ -98,7 +98,7 @@ export const AuthView: React.FC = () => {
           </div>
 
           {error && (
-            <div className="p-3.5 rounded-lg border border-[#9E3B33]/30 bg-[#9E3B33]/5 text-sm text-[#7A2720]">
+            <div className="p-3.5 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
               {error}
             </div>
           )}
@@ -107,7 +107,7 @@ export const AuthView: React.FC = () => {
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full py-3.5 px-5 rounded-lg bg-[#171412] text-[#FAF7F2] text-sm font-medium hover:bg-[#3B2B20] transition-colors flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
+            className="w-full py-3.5 px-5 rounded-full bg-white text-[#222222] text-sm font-bold hover:bg-[#eeeeee] transition-transform active:scale-[0.99] flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -121,9 +121,9 @@ export const AuthView: React.FC = () => {
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <div className="p-4 rounded-xl border border-[#E4D8C5] bg-[#F2ECE1]/60 flex items-start gap-3">
-            <ShieldCheck className="w-4 h-4 text-[#5C4332] shrink-0 mt-0.5" />
-            <p className="text-xs text-[#5C4332] leading-relaxed">
+          <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] flex items-start gap-3">
+            <ShieldCheck className="w-4 h-4 text-[#c9a227] shrink-0 mt-0.5" />
+            <p className="text-xs text-[#aaaaaa] leading-relaxed">
               Cada conta Google possui um ambiente isolado na nuvem para seus
               lotes, compras e simulações.
             </p>

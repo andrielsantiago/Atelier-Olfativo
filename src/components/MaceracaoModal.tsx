@@ -296,7 +296,6 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       return;
     }
 
-    // Fresh empty batch
     setNumeroLote(gerarProximoNumeroLoteMac(maceracoes));
     setNome('');
     setInsp('');
@@ -542,12 +541,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#171412]/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-[#FAF7F2] border border-[#E4D8C5] rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-[#1a1a1a] border border-[#c9a227] rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden text-[#eeeeee]">
         {/* Header */}
-        <div className="px-5 sm:px-7 py-4 border-b border-[#E4D8C5] bg-[#F2ECE1]/70 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-7 py-4 border-b border-[#d4af37]/25 bg-[#151515] flex items-center justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[#6E5A49] font-medium">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
               {editingRecord
                 ? 'Editar Lote'
                 : duplicateSource
@@ -556,14 +555,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     ? 'Lote a partir do Simulador'
                     : 'Novo Lote de Maceração'}
             </p>
-            <h2 className="font-serif text-2xl font-semibold text-[#171412]">
+            <h2 className="font-serif text-2xl font-bold text-[#f5d97a]">
               {editingRecord ? editingRecord.nome : 'Registrar Maceração'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border border-[#D8CBB8] text-[#5C4332] hover:bg-white cursor-pointer"
+            className="p-2 rounded-lg border border-[#3a3a3a] text-[#f5d97a] hover:bg-[#222222] cursor-pointer"
             aria-label="Fechar"
           >
             <X className="w-4 h-4" />
@@ -573,29 +572,31 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-6">
           {error && (
-            <div className="p-3 rounded-lg border border-[#9E3B33]/40 bg-[#9E3B33]/5 text-xs text-[#7A2720]">
+            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
               {error}
             </div>
           )}
 
           {/* 1. Identificação */}
           <section className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               1. Identificação do Lote
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-3">
-                <label className="block text-xs text-[#6E5A49] mb-1">Nº do Lote</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Nº do Lote
+                </label>
                 <input
                   type="text"
                   value={numeroLote}
                   onChange={(e) => setNumeroLote(e.target.value)}
                   placeholder="LOTE-001"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
               <div className="sm:col-span-5">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Nome do Perfume *
                 </label>
                 <input
@@ -604,11 +605,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   placeholder="Ex.: Elysium Intense"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
               <div className="sm:col-span-4">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Inspirado em *
                 </label>
                 <input
@@ -617,14 +618,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   value={insp}
                   onChange={(e) => setInsp(e.target.value)}
                   placeholder="Ex.: Sauvage Elixir / Autoral"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-[#6E5A49] mb-1">Gênero</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Gênero
+                </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
@@ -637,10 +640,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       key={g.id}
                       type="button"
                       onClick={() => setGenero(g.id)}
-                      className={`py-2 px-2 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`py-2 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                         genero === g.id
-                          ? 'bg-[#171412] text-[#FAF7F2] border-[#171412]'
-                          : 'bg-white text-[#5C4332] border-[#D8CBB8] hover:border-[#B08D57]'
+                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                          : 'bg-[#111111] text-[#aaaaaa] border-[#333333] hover:border-[#c9a227]/60'
                       }`}
                     >
                       {g.label}
@@ -649,7 +652,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[#6E5A49] mb-1">Manipulado por</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Manipulado por
+                </label>
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
@@ -661,10 +666,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => setManipulado(m.id)}
-                      className={`py-2 px-2 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`py-2 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                         manipulado === m.id
-                          ? 'bg-[#171412] text-[#FAF7F2] border-[#171412]'
-                          : 'bg-white text-[#5C4332] border-[#D8CBB8] hover:border-[#B08D57]'
+                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                          : 'bg-[#111111] text-[#aaaaaa] border-[#333333] hover:border-[#c9a227]/60'
                       }`}
                     >
                       {m.label}
@@ -676,9 +681,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           </section>
 
           {/* 2. Essência & Origem */}
-          <section className="space-y-3 pt-2 border-t border-[#E4D8C5]">
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
                 2. Essência & Fornecedor
               </h3>
               <div className="flex items-center gap-1.5 text-xs">
@@ -686,10 +691,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   type="button"
                   onClick={() => setEssenciaModoCusto('auto')}
                   disabled={essenciasDisponiveis.length === 0}
-                  className={`px-2.5 py-1 rounded-md border cursor-pointer disabled:opacity-40 ${
+                  className={`px-2.5 py-1 rounded-md border font-semibold cursor-pointer disabled:opacity-40 ${
                     essenciaModoCusto === 'auto'
-                      ? 'bg-[#171412] text-white border-[#171412]'
-                      : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                      ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                      : 'bg-[#111111] text-[#aaaaaa] border-[#333333]'
                   }`}
                 >
                   Puxar dos Insumos ({essenciasDisponiveis.length})
@@ -697,10 +702,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setEssenciaModoCusto('manual')}
-                  className={`px-2.5 py-1 rounded-md border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md border font-semibold cursor-pointer ${
                     essenciaModoCusto === 'manual'
-                      ? 'bg-[#171412] text-white border-[#171412]'
-                      : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                      ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                      : 'bg-[#111111] text-[#aaaaaa] border-[#333333]'
                   }`}
                 >
                   Informar Manual
@@ -711,13 +716,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             {essenciaModoCusto === 'auto' && essenciasDisponiveis.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-8">
-                  <label className="block text-xs text-[#6E5A49] mb-1">
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                     Essência Cadastrada em Insumos
                   </label>
                   <select
                     value={essenciaInsumoKey}
                     onChange={(e) => handleSelectEssenciaInsumo(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                   >
                     <option value="">Selecione uma essência...</option>
                     {essenciasDisponiveis.map((es) => (
@@ -730,21 +735,23 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   </select>
                 </div>
                 <div className="sm:col-span-4">
-                  <label className="block text-xs text-[#6E5A49] mb-1">Casa / Origem</label>
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                    Casa / Origem
+                  </label>
                   <input
                     type="text"
                     list="casas-essencia-list"
                     value={casaEssencia}
                     onChange={(e) => setCasaEssencia(e.target.value)}
                     placeholder="Ex.: Symrise, Atenas"
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-5">
-                  <label className="block text-xs text-[#6E5A49] mb-1">
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                     Nome da Essência
                   </label>
                   <input
@@ -752,22 +759,26 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     value={essenciaNome}
                     onChange={(e) => setEssenciaNome(e.target.value)}
                     placeholder="Ex.: Essência Bleu"
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-xs text-[#6E5A49] mb-1">Custo por ml</label>
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                    Custo por ml
+                  </label>
                   <CurrencyInput value={essenciaCustoMl} onChange={setEssenciaCustoMl} />
                 </div>
                 <div className="sm:col-span-4">
-                  <label className="block text-xs text-[#6E5A49] mb-1">Casa / Origem</label>
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                    Casa / Origem
+                  </label>
                   <input
                     type="text"
                     list="casas-essencia-list"
                     value={casaEssencia}
                     onChange={(e) => setCasaEssencia(e.target.value)}
                     placeholder="Ex.: Az Fragrâncias"
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
               </div>
@@ -779,16 +790,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               ))}
             </datalist>
 
-            {/* Onde comprou (opcional) */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Canal do fornecedor (opcional)
                 </label>
                 <select
                   value={tipoOnde}
                   onChange={(e) => setTipoOnde(e.target.value as TipoFornecedor)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 >
                   <option value="">Não informado</option>
                   <option value="site">Site / Loja Online</option>
@@ -797,36 +807,42 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
               {tipoOnde === 'site' && (
                 <div className="sm:col-span-8">
-                  <label className="block text-xs text-[#6E5A49] mb-1">Link do Site</label>
+                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                    Link do Site
+                  </label>
                   <input
                     type="text"
                     value={linkSite}
                     onChange={(e) => setLinkSite(e.target.value)}
                     placeholder="https://..."
-                    className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
               )}
               {tipoOnde === 'vendedor' && (
                 <>
                   <div className="sm:col-span-4">
-                    <label className="block text-xs text-[#6E5A49] mb-1">Nome do Vendedor</label>
+                    <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                      Nome do Vendedor
+                    </label>
                     <input
                       type="text"
                       value={nomeVendedor}
                       onChange={(e) => setNomeVendedor(e.target.value)}
                       placeholder="Contato"
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                      className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                     />
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="block text-xs text-[#6E5A49] mb-1">WhatsApp</label>
+                    <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                      WhatsApp
+                    </label>
                     <input
                       type="text"
                       value={whatsappVendedor}
                       onChange={(e) => setWhatsappVendedor(e.target.value)}
                       placeholder="11999999999"
-                      className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                      className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-white focus:outline-none focus:border-[#c9a227]"
                     />
                   </div>
                 </>
@@ -834,15 +850,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
           </section>
 
-          {/* 3. Concentração, Base e Rendimento do Lote */}
-          <section className="space-y-3 pt-2 border-t border-[#E4D8C5]">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+          {/* 3. Concentração, Base e Rendimento */}
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               3. Fórmula, Base e Rendimento do Lote
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
               <div className="sm:col-span-5">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Concentração de Essência (%)
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -851,10 +867,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setConcentracao(pct)}
-                      className={`px-2.5 py-2 rounded-lg border font-mono text-xs cursor-pointer ${
+                      className={`px-2.5 py-2 rounded-lg border font-mono text-xs font-bold cursor-pointer ${
                         concentracao === pct
-                          ? 'bg-[#171412] text-white border-[#171412]'
-                          : 'bg-white text-[#5C4332] border-[#D8CBB8]'
+                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                          : 'bg-[#111111] text-[#aaaaaa] border-[#333333]'
                       }`}
                     >
                       {pct}%
@@ -865,19 +881,21 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     value={concentracao}
                     onChange={(e) => setConcentracao(e.target.value)}
                     placeholder="26"
-                    className="w-20 px-2.5 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                    className="w-20 px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
               </div>
 
               <div className="sm:col-span-4">
-                <label className="block text-xs text-[#6E5A49] mb-1">Calcular lote por</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Calcular lote por
+                </label>
                 <select
                   value={modoCalculoLote}
                   onChange={(e) =>
                     setModoCalculoLote(e.target.value === 'lote' ? 'lote' : 'essencia')
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 >
                   <option value="essencia">Qtd. de essência usada</option>
                   <option value="lote">Volume final desejado</option>
@@ -885,7 +903,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   {modoCalculoLote === 'essencia' ? 'Essência (ml ou g)' : 'Total do Lote (ml)'}
                 </label>
                 <input
@@ -893,36 +911,37 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   value={volumeLote}
                   onChange={(e) => setVolumeLote(e.target.value)}
                   placeholder="100"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
             </div>
 
             {previewCusto.custoLote && (
-              <div className="p-3.5 rounded-xl border border-[#E4D8C5] bg-[#F2ECE1]/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 rounded-xl border border-[#d4af37]/35 bg-[#101010] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-[#6E5A49]">Rendimento do lote: </span>
-                  <strong className="font-mono text-[#171412]">
+                  <span className="text-[#999999]">Rendimento do lote: </span>
+                  <strong className="font-mono text-[#f5d97a]">
                     {formatVolumeMl(previewCusto.custoLote.volumeMl)}ml
                   </strong>
-                  <span className="text-[#6E5A49] ml-2">
+                  <span className="text-[#999999] ml-2">
                     ({formatVolumeMl(previewCusto.custoLote.volEssLote)}ml essência +{' '}
                     {formatVolumeMl(previewCusto.custoLote.volBaseLote)}ml base)
                   </span>
                 </div>
-                <div className="font-mono font-medium text-[#171412]">
+                <div className="font-mono font-bold text-[#25D366]">
                   Líquido: {formatCurrency(previewCusto.custoLote.totalLiquido)}
                 </div>
               </div>
             )}
 
-            {/* Base Selector */}
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1">Base Utilizada *</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Base Utilizada *
+              </label>
               <select
                 value={baseId}
                 onChange={(e) => setBaseId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412] focus:outline-none focus:border-[#B08D57]"
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
               >
                 {BASES_MAC.map((b) => {
                   const calc = calcularCustoBaseMac(
@@ -946,7 +965,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   ))}
               </select>
               {baseCostInfo.custoPorMl > 0 && (
-                <p className="text-[11px] text-[#6E5A49] mt-1 font-mono">
+                <p className="text-[11px] text-[#25D366] mt-1 font-mono">
                   Custo da base: {formatMlCost(baseCostInfo.custoPorMl)} · 1L ={' '}
                   {formatCurrency(baseCostInfo.custoPorLitro)}
                 </p>
@@ -954,16 +973,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
 
             {baseId === 'propria' && (
-              <div className="p-3.5 rounded-xl border border-[#D8CBB8] bg-white space-y-2.5">
+              <div className="p-3.5 rounded-xl border border-[#333333] bg-[#111111] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#171412]">
+                  <span className="text-xs font-semibold text-[#f5d97a]">
                     Ingredientes da Base Própria
                   </span>
                   <span
-                    className={`font-mono text-xs font-semibold ${
+                    className={`font-mono text-xs font-bold ${
                       Math.abs(somaCustomPct - 100) <= 0.2
-                        ? 'text-[#3F6A47]'
-                        : 'text-[#9E3B33]'
+                        ? 'text-[#25D366]'
+                        : 'text-[#ff6b6b]'
                     }`}
                   >
                     Soma: {somaCustomPct.toFixed(1)}%
@@ -982,7 +1001,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         )
                       }
                       placeholder="Ingrediente"
-                      className="flex-1 px-2.5 py-1.5 rounded-md border border-[#D8CBB8] text-xs"
+                      className="flex-1 px-2.5 py-1.5 rounded-md border border-[#3a3a3a] bg-[#151515] text-xs text-white"
                     />
                     <div className="flex items-center gap-1">
                       <input
@@ -998,9 +1017,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             )
                           )
                         }
-                        className="w-20 px-2.5 py-1.5 rounded-md border border-[#D8CBB8] font-mono text-xs"
+                        className="w-20 px-2.5 py-1.5 rounded-md border border-[#3a3a3a] bg-[#151515] font-mono text-xs text-[#f5d97a]"
                       />
-                      <span className="text-xs text-[#6E5A49]">%</span>
+                      <span className="text-xs text-[#888888]">%</span>
                     </div>
                     <button
                       type="button"
@@ -1008,7 +1027,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         setIngredientesCustom((prev) => prev.filter((_, i) => i !== idx))
                       }
                       disabled={ingredientesCustom.length <= 1}
-                      className="p-1.5 text-[#9E3B33] hover:bg-[#9E3B33]/10 rounded disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded disabled:opacity-30 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1017,7 +1036,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 <button
                   type="button"
                   onClick={handleAddIngCustom}
-                  className="inline-flex items-center gap-1 text-xs text-[#5C4332] hover:text-[#171412] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-[#f5d97a] hover:underline font-semibold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Adicionar ingrediente
@@ -1027,8 +1046,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           </section>
 
           {/* 4. Envase, Frascos e Sobra */}
-          <section className="space-y-3 pt-2 border-t border-[#E4D8C5]">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               4. Frascos do Lote e Custos por Tamanho
             </h3>
 
@@ -1042,27 +1061,27 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     key={tam}
                     className={`p-3 rounded-xl border transition-colors ${
                       ativo
-                        ? 'bg-white border-[#B08D57]/60'
-                        : 'bg-[#F2ECE1]/40 border-[#E4D8C5] opacity-75'
+                        ? 'bg-[#111111] border-[#c9a227]/70'
+                        : 'bg-[#101010] border-[#2a2a2a] opacity-65'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#171412] cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs font-bold text-[#eeeeee] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={ativo}
                           onChange={() => handleToggleTamanho(tam)}
-                          className="accent-[#171412]"
+                          className="accent-[#c9a227]"
                         />
                         <span>Frasco {tam}ml</span>
                       </label>
-                      <span className="font-mono text-xs font-semibold text-[#171412]">
+                      <span className="font-mono text-xs font-bold text-[#25D366]">
                         {formatCurrency(breakdown.total)}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 mb-2">
-                      <span className="text-[11px] text-[#6E5A49]">Qtd lote:</span>
+                      <span className="text-[11px] text-[#999999]">Qtd lote:</span>
                       <input
                         type="number"
                         min={0}
@@ -1073,12 +1092,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             [key]: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                           }))
                         }
-                        className="w-16 px-2 py-1 rounded border border-[#D8CBB8] font-mono text-xs bg-[#FAF7F2]"
+                        className="w-16 px-2 py-1 rounded border border-[#3a3a3a] font-mono text-xs bg-[#0b0b0b] text-white"
                       />
                       <button
                         type="button"
                         onClick={() => handleMaxFrasco(tam)}
-                        className="px-2 py-1 rounded border border-[#D8CBB8] text-[10px] font-medium text-[#5C4332] hover:bg-[#F2ECE1] cursor-pointer"
+                        className="px-2 py-1 rounded border border-[#c9a227]/45 bg-[#c9a227]/10 text-[10px] font-bold text-[#f5d97a] hover:bg-[#c9a227]/20 cursor-pointer"
                       >
                         Máx
                       </button>
@@ -1090,7 +1109,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         onChange={(e) =>
                           setFrascosCustom((prev) => ({ ...prev, [key]: e.target.value }))
                         }
-                        className="w-full px-2 py-1 rounded border border-[#D8CBB8] text-[11px] text-[#5C4332] bg-[#FAF7F2]"
+                        className="w-full px-2 py-1 rounded border border-[#333333] text-[11px] text-[#cccccc] bg-[#161616]"
                       >
                         <option value="">Frasco padrão ({tam}ml)</option>
                         {frascosDisponiveis.map((f) => (
@@ -1106,33 +1125,33 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
 
             {previewCusto.custoLote && previewCusto.volumeEnvasado > 0 && (
-              <div className="p-3 rounded-xl border border-[#E4D8C5] bg-[#F2ECE1]/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="p-3 rounded-xl border border-[#2c2c2c] bg-[#111111] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <span>Envasado: </span>
-                  <strong className="font-mono">
+                  <span className="text-[#999999]">Envasado: </span>
+                  <strong className="font-mono text-white">
                     {formatVolumeMl(previewCusto.volumeEnvasado)}ml
                   </strong>
-                  <span className="mx-2 text-[#C7B8A1]">·</span>
-                  <span>Sobra: </span>
+                  <span className="mx-2 text-[#555555]">·</span>
+                  <span className="text-[#999999]">Sobra: </span>
                   <strong
                     className={`font-mono ${
-                      previewCusto.sobraMl < 0 ? 'text-[#9E3B33]' : 'text-[#171412]'
+                      previewCusto.sobraMl < 0 ? 'text-[#ff6b6b]' : 'text-[#f5d97a]'
                     }`}
                   >
                     {formatVolumeMl(previewCusto.sobraMl)}ml
                   </strong>
                   {previewCusto.custoSobra > 0 && (
-                    <span className="text-[#6E5A49] ml-1">
+                    <span className="text-[#999999] ml-1">
                       ({formatCurrency(previewCusto.custoSobra)})
                     </span>
                   )}
                 </div>
-                <label className="inline-flex items-center gap-2 cursor-pointer text-[#171412]">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[#25D366] font-semibold">
                   <input
                     type="checkbox"
                     checked={absorverSobraCusto}
                     onChange={(e) => setAbsorverSobraCusto(e.target.checked)}
-                    className="accent-[#171412]"
+                    className="accent-[#25D366]"
                   />
                   <span>Jogar sobra do líquido no custo dos frascos</span>
                 </label>
@@ -1140,7 +1159,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             )}
 
             {previewCusto.faltas.length > 0 && (
-              <div className="p-3 rounded-lg border border-[#B08D57]/50 bg-[#B08D57]/10 text-xs text-[#5C4332] flex flex-wrap items-center justify-between gap-2">
+              <div className="p-3 rounded-lg border border-[#ff9800]/45 bg-[#ff9800]/10 text-xs text-[#ffb74d] flex flex-wrap items-center justify-between gap-2">
                 <span>Itens sem preço: {previewCusto.faltas.join(' · ')}</span>
                 {onOpenCustos && (
                   <button
@@ -1149,7 +1168,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       onClose();
                       onOpenCustos();
                     }}
-                    className="underline font-medium text-[#171412] cursor-pointer"
+                    className="underline font-bold text-[#f5d97a] cursor-pointer"
                   >
                     Configurar em Insumos → Custos
                   </button>
@@ -1159,22 +1178,24 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           </section>
 
           {/* 5. Cronograma de Maceração */}
-          <section className="space-y-3 pt-2 border-t border-[#E4D8C5]">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               5. Cronograma e Pirâmide / Notas Olfativas
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs text-[#6E5A49] mb-1">Data de Início</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Data de Início
+                </label>
                 <input
                   type="date"
                   value={dataInicio}
                   onChange={(e) => setDataInicio(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Meta de Dias (Maceração)
                 </label>
                 <input
@@ -1183,19 +1204,21 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   max={3650}
                   value={diasTotais}
                   onChange={(e) => setDiasTotais(Math.max(1, Number(e.target.value || 30)))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white font-mono text-sm text-[#171412]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a]"
                 />
               </div>
-              <div className="p-2.5 rounded-lg border border-[#E4D8C5] bg-[#F2ECE1]/60 flex flex-col justify-center">
-                <span className="text-[11px] text-[#6E5A49]">Previsão de Término</span>
-                <span className="font-mono text-sm font-semibold text-[#171412]">
+              <div className="p-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex flex-col justify-center">
+                <span className="text-[11px] text-[#999999]">Previsão de Término</span>
+                <span className="font-mono text-sm font-bold text-[#f5d97a]">
                   {dataFinalPreview.formatted}
                 </span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-[#6E5A49] mb-1.5">Notas Olfativas</label>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1.5">
+                Notas Olfativas
+              </label>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {NOTAS_SUGERIDAS_MAC.map((nota) => {
                   const sel = notasOlfativas.includes(nota);
@@ -1204,10 +1227,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       key={nota}
                       type="button"
                       onClick={() => handleToggleNota(nota)}
-                      className={`px-2.5 py-1 rounded-md text-xs border cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer transition-colors ${
                         sel
-                          ? 'bg-[#171412] text-[#FAF7F2] border-[#171412]'
-                          : 'bg-white text-[#5C4332] border-[#D8CBB8] hover:border-[#B08D57]'
+                          ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                          : 'bg-[#111111] text-[#cccccc] border-[#333333] hover:border-[#c9a227]'
                       }`}
                     >
                       {nota}
@@ -1221,7 +1244,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       key={nota}
                       type="button"
                       onClick={() => handleToggleNota(nota)}
-                      className="px-2.5 py-1 rounded-md text-xs border bg-[#B08D57] text-white border-[#B08D57] cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-semibold border bg-[#f5d97a] text-[#0d0d0d] border-[#f5d97a] cursor-pointer"
                     >
                       {nota} ×
                     </button>
@@ -1239,12 +1262,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     }
                   }}
                   placeholder="Adicionar outra nota olfativa..."
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-[#D8CBB8] bg-white text-xs text-[#171412]"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white"
                 />
                 <button
                   type="button"
                   onClick={handleAddNotaCustom}
-                  className="px-3 py-1.5 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#F2ECE1] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#c9a227]/50 bg-[#151515] text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227]/15 cursor-pointer"
                 >
                   Adicionar
                 </button>
@@ -1253,14 +1276,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           </section>
 
           {/* 6. Avaliação / Feedback */}
-          <section className="space-y-3 pt-2 border-t border-[#E4D8C5]">
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#5C4332]">
+              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
                 6. Avaliação & Impressões (opcional)
               </h3>
               {notaMediaCalc > 0 && (
-                <span className="font-mono text-xs font-semibold text-[#171412] inline-flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#B08D57]" />
+                <span className="font-mono text-xs font-bold text-[#f5d97a] inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#c9a227]" />
                   Média: {notaMediaCalc.toFixed(1)}/10
                 </span>
               )}
@@ -1272,10 +1295,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 { label: 'Projeção', value: notaProjecao, setter: setNotaProjecao },
                 { label: 'Fixação', value: notaFixacao, setter: setNotaFixacao },
               ].map((s) => (
-                <div key={s.label} className="p-2.5 rounded-lg border border-[#E4D8C5] bg-white">
+                <div key={s.label} className="p-2.5 rounded-lg border border-[#2c2c2c] bg-[#111111]">
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-[#6E5A49]">{s.label}</span>
-                    <span className="font-mono font-semibold text-[#171412]">{s.value}/10</span>
+                    <span className="text-[#aaaaaa]">{s.label}</span>
+                    <span className="font-mono font-bold text-[#f5d97a]">{s.value}/10</span>
                   </div>
                   <input
                     type="range"
@@ -1284,7 +1307,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     step={1}
                     value={s.value}
                     onChange={(e) => s.setter(Number(e.target.value))}
-                    className="w-full accent-[#171412]"
+                    className="w-full accent-[#c9a227]"
                   />
                 </div>
               ))}
@@ -1292,11 +1315,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
-                <label className="block text-xs text-[#6E5A49] mb-1">Veredito</label>
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Veredito
+                </label>
                 <select
                   value={resultado}
                   onChange={(e) => setResultado(e.target.value as ResultadoMac)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-sm text-[#171412]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white"
                 >
                   <option value="">Em avaliação</option>
                   <option value="aprovado">Aprovado</option>
@@ -1304,7 +1329,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </select>
               </div>
               <div className="sm:col-span-8">
-                <label className="block text-xs text-[#6E5A49] mb-1">
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Observações da formulação
                 </label>
                 <textarea
@@ -1312,7 +1337,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
                   placeholder="Notas sobre saída, corpo, cor do líquido ou ajustes futuros..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs text-[#171412]"
+                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white"
                 />
               </div>
             </div>
@@ -1320,11 +1345,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         </form>
 
         {/* Footer */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#E4D8C5] bg-[#F2ECE1]/70 flex items-center justify-end gap-3 shrink-0">
+        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#5C4332] hover:bg-[#FAF7F2] cursor-pointer"
+            className="px-4 py-2 rounded-full border border-[#555555] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer"
           >
             Cancelar
           </button>
@@ -1332,7 +1357,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] disabled:opacity-60 cursor-pointer"
+            className="px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
           >
             {saving
               ? 'Salvando...'

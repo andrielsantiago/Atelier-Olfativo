@@ -80,7 +80,6 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Local editable draft for Custos de Bases & Produção
   const [draftConfig, setDraftConfig] = useState<CostProductionConfig>(() =>
     garantirConfigCustos(costConfig)
   );
@@ -94,7 +93,6 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     }
   }, [costConfig, dirtyConfig]);
 
-  // --- Compras & Gastos calculations ---
   const comprasNoPeriodo = useMemo(() => {
     const now = new Date();
     const curYear = now.getUTCFullYear();
@@ -182,7 +180,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `atelier-insumos-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `bancada-insumos-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -202,7 +200,6 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     }
   };
 
-  // --- Custos de Bases & Produção calculations ---
   const indiceDraft = useMemo(
     () => construirIndiceItensInsumo(compras, draftConfig),
     [compras, draftConfig]
@@ -278,19 +275,19 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d4af37]/25 pb-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[#6E5A49] font-medium">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
             Notas, Estoque de Preços & Bases
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#171412] mt-1">
-            Insumos
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#f5d97a] mt-1">
+            Insumos & Custos
           </h1>
         </div>
         <button
           type="button"
           onClick={onNewCompra}
-          className="px-4 py-2.5 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] inline-flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Nova Compra
@@ -298,14 +295,14 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E4D8C5] pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#2a2a2a] pb-3">
         <button
           type="button"
           onClick={() => onChangeSubTab('compras')}
-          className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
             activeSubTab === 'compras'
-              ? 'bg-[#171412] text-[#FAF7F2]'
-              : 'bg-[#F2ECE1] text-[#5C4332] hover:bg-[#E4D8C5]'
+              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+              : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
           }`}
         >
           <Receipt className="w-3.5 h-3.5" />
@@ -314,10 +311,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         <button
           type="button"
           onClick={() => onChangeSubTab('custos')}
-          className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
             activeSubTab === 'custos'
-              ? 'bg-[#171412] text-[#FAF7F2]'
-              : 'bg-[#F2ECE1] text-[#5C4332] hover:bg-[#E4D8C5]'
+              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+              : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -326,7 +323,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       </div>
 
       {actionError && (
-        <div className="p-3.5 rounded-xl border border-[#9E3B33]/30 bg-[#9E3B33]/5 text-xs text-[#7A2720]">
+        <div className="p-3.5 rounded-xl border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
           {actionError}
         </div>
       )}
@@ -336,21 +333,27 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         <div className="space-y-5">
           {/* KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white">
-              <p className="text-xs text-[#6E5A49]">Investido no período</p>
-              <p className="font-serif text-3xl font-semibold text-[#171412] tabular-nums mt-1">
+            <div className="p-4 rounded-xl border border-[#c9a227]/40 bg-gradient-to-br from-[#c9a227]/10 to-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Investido no período
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#25D366] tabular-nums mt-1">
                 {formatCurrency(subtotaisPorCategoria.geral)}
               </p>
             </div>
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white">
-              <p className="text-xs text-[#6E5A49]">Compras registradas</p>
-              <p className="font-serif text-3xl font-semibold text-[#171412] tabular-nums mt-1">
+            <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Compras registradas
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
                 {comprasNoPeriodo.length}
               </p>
             </div>
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white">
-              <p className="text-xs text-[#6E5A49]">Ticket médio</p>
-              <p className="font-serif text-3xl font-semibold text-[#171412] tabular-nums mt-1">
+            <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Ticket médio
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
                 {comprasNoPeriodo.length > 0
                   ? formatCurrency(
                       subtotaisPorCategoria.geral / comprasNoPeriodo.length
@@ -358,9 +361,11 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                   : formatCurrency(0)}
               </p>
             </div>
-            <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white">
-              <p className="text-xs text-[#6E5A49]">Maior categoria</p>
-              <p className="font-serif text-2xl font-semibold text-[#B08D57] mt-1 truncate">
+            <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Maior categoria
+              </p>
+              <p className="font-serif text-2xl font-bold text-[#ff9800] mt-1 truncate">
                 {maiorCategoriaInfo.valor > 0 ? maiorCategoriaInfo.label : '—'}
               </p>
             </div>
@@ -383,10 +388,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setPeriodo(p.id)}
-                    className={`px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
                       periodo === p.id
-                        ? 'bg-[#171412] text-[#FAF7F2] border-[#171412]'
-                        : 'bg-white text-[#5C4332] border-[#D8CBB8] hover:bg-[#F2ECE1]'
+                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                        : 'bg-[#151515] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                     }`}
                   >
                     {p.label}
@@ -395,21 +400,21 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-60">
-                  <Search className="w-3.5 h-3.5 text-[#8C7A68] absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Buscar item ou fornecedor..."
-                    className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs text-[#171412]"
+                    className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleExportCsv}
                   disabled={comprasFiltradas.length === 0}
-                  className="px-3 py-2 rounded-lg border border-[#D8CBB8] bg-white text-xs font-medium text-[#171412] hover:bg-[#F2ECE1] disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/10 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   CSV
@@ -422,10 +427,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCategoriaFiltro('todas')}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                   categoriaFiltro === 'todas'
-                    ? 'bg-[#171412] text-white border-[#171412]'
-                    : 'bg-white text-[#5C4332] border-[#E4D8C5]'
+                    ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                    : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                 }`}
               >
                 Todas · {formatCurrency(subtotaisPorCategoria.geral)}
@@ -437,10 +442,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoriaFiltro(cat.id)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums cursor-pointer transition-colors ${
                       categoriaFiltro === cat.id
-                        ? 'bg-[#171412] text-white border-[#171412]'
-                        : 'bg-white text-[#5C4332] border-[#E4D8C5]'
+                        ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227] font-bold'
+                        : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                     }`}
                   >
                     {cat.curto} · {formatCurrency(sub)}
@@ -452,23 +457,23 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
 
           {/* Purchases list */}
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#6E5A49]">
+            <div className="py-12 text-center text-xs text-[#888888]">
               Carregando compras registradas...
             </div>
           ) : comprasFiltradas.length === 0 ? (
-            <div className="p-10 rounded-2xl border border-[#E4D8C5] bg-white text-center space-y-3">
-              <Receipt className="w-8 h-8 text-[#B08D57] mx-auto" />
-              <p className="font-serif text-2xl font-semibold text-[#171412]">
+            <div className="p-10 rounded-xl border border-[#333333] bg-[#151515] text-center space-y-3">
+              <Receipt className="w-8 h-8 text-[#c9a227] mx-auto" />
+              <p className="font-serif text-2xl font-bold text-[#f5d97a]">
                 Nenhuma compra encontrada
               </p>
-              <p className="text-xs text-[#6E5A49] max-w-md mx-auto">
+              <p className="text-xs text-[#999999] max-w-md mx-auto">
                 Cadastre suas notas fiscais de essências, álcool, aditivos, frascos e
                 embalagens para calcular automaticamente os custos das bases e simulações.
               </p>
               <button
                 type="button"
                 onClick={onNewCompra}
-                className="px-4 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] cursor-pointer"
+                className="mt-2 px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold cursor-pointer"
               >
                 Registrar primeira compra
               </button>
@@ -488,16 +493,16 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 return (
                   <article
                     key={c.id}
-                    className="p-4 sm:p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-3"
+                    className="p-4 sm:p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-[11px] font-mono text-[#6E5A49]">
+                        <p className="text-[11px] font-mono text-[#999999]">
                           {formatPtBrDateUTC(c.dataCompra)}
                           {pgtoTexto ? ` · ${pgtoTexto}` : ''}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <h2 className="font-serif text-xl font-semibold text-[#171412]">
+                          <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
                             {c.fornecedor}
                           </h2>
                           {extLink && (
@@ -505,7 +510,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                               href={extLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs text-[#B08D57] hover:underline inline-flex items-center gap-0.5"
+                              className="text-xs text-[#7bb4f5] hover:underline inline-flex items-center gap-0.5"
                             >
                               Link <ExternalLink className="w-3 h-3" />
                             </a>
@@ -514,15 +519,17 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       </div>
 
                       <div className="text-right">
-                        <span className="text-[11px] text-[#6E5A49] block">Total</span>
-                        <span className="font-mono text-lg font-semibold text-[#171412] tabular-nums">
+                        <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
+                          Total
+                        </span>
+                        <span className="font-mono text-lg font-bold text-[#25D366] tabular-nums">
                           {formatCurrency(total)}
                         </span>
                       </div>
                     </div>
 
                     {/* Items lines */}
-                    <div className="divide-y divide-[#E4D8C5]/70 border-t border-b border-[#E4D8C5] py-1">
+                    <div className="divide-y divide-[#2a2a2a] border-t border-b border-[#2a2a2a] py-1">
                       {itens.map((it, idx) => {
                         const parsed = parseQuantidadeInsumo(it.quantidade, it.categoria);
                         const efetivo = Number(it.valor || 0) * fator;
@@ -533,19 +540,19 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         return (
                           <div
                             key={idx}
-                            className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
                             <div>
-                              <span className="font-medium text-[#171412]">{it.nome}</span>
-                              <span className="text-[#6E5A49] ml-2">
+                              <span className="font-semibold text-[#eeeeee]">{it.nome}</span>
+                              <span className="text-[#999999] ml-2">
                                 {infoCategoriaInsumo(it.categoria).curto}
                                 {it.quantidade ? ` · ${it.quantidade}` : ''}
                               </span>
                             </div>
-                            <div className="font-mono text-right text-[#171412] tabular-nums">
+                            <div className="font-mono text-right text-[#f5d97a] tabular-nums">
                               <span>{formatCurrency(it.valor)}</span>
                               {unitCost > 0 && parsed && (
-                                <span className="text-[11px] text-[#6E5A49] ml-2">
+                                <span className="text-[11px] text-[#999999] ml-2">
                                   (
                                   {parsed.tipo === 'unidade'
                                     ? `${formatCurrency(unitCost)}/un`
@@ -560,17 +567,17 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     </div>
 
                     {(frete > 0 || desconto > 0 || c.obs) && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6E5A49]">
-                        <div className="font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#999999]">
+                        <div className="font-mono tabular-nums">
                           {frete > 0 && <span>Frete: {formatCurrency(frete)}</span>}
                           {frete > 0 && desconto > 0 && <span className="mx-2">·</span>}
                           {desconto > 0 && (
-                            <span className="text-[#3F6A47]">
+                            <span className="text-[#25D366]">
                               Desconto: -{formatCurrency(desconto)}
                             </span>
                           )}
                         </div>
-                        {c.obs && <span className="italic">{c.obs}</span>}
+                        {c.obs && <span className="italic text-[#aaaaaa]">{c.obs}</span>}
                       </div>
                     )}
 
@@ -580,7 +587,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onEditCompra(c)}
-                          className="px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs text-[#5C4332] hover:bg-[#FAF7F2] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           Editar
@@ -588,7 +595,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRepeatCompra(c)}
-                          className="px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs text-[#5C4332] hover:bg-[#FAF7F2] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Repeat className="w-3.5 h-3.5" />
                           Repetir Compra
@@ -601,14 +608,14 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                             type="button"
                             onClick={() => handleDeleteCompra(c.id)}
                             disabled={busyId === c.id}
-                            className="px-2.5 py-1 rounded bg-[#9E3B33] text-white text-[11px] font-medium cursor-pointer"
+                            className="px-2.5 py-1 rounded bg-[#c94a4a] text-white text-[11px] font-bold cursor-pointer"
                           >
                             Sim, excluir
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1 rounded border border-[#D8CBB8] text-[11px] cursor-pointer"
+                            className="px-2 py-1 rounded border border-[#444444] text-[11px] text-[#cccccc] cursor-pointer"
                           >
                             Cancelar
                           </button>
@@ -617,7 +624,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(c.id)}
-                          className="p-1.5 text-[#8C7A68] hover:text-[#9E3B33] cursor-pointer"
+                          className="p-1.5 text-[#888888] hover:text-[#ff6b6b] cursor-pointer"
                           aria-label={`Excluir compra ${c.fornecedor}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -636,13 +643,13 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       {activeSubTab === 'custos' && (
         <div className="space-y-6">
           {/* Rateio toggle + Save bar */}
-          <div className="p-4 rounded-xl border border-[#E4D8C5] bg-white flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-[#171412] cursor-pointer">
+          <div className="p-4 rounded-xl border border-[#c9a227]/40 bg-[#151515] flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-[#eeeeee] cursor-pointer">
               <input
                 type="checkbox"
                 checked={draftConfig.ratearFreteDesconto}
                 onChange={(e) => handleToggleRateio(e.target.checked)}
-                className="accent-[#171412] w-4 h-4"
+                className="accent-[#c9a227] w-4 h-4"
               />
               <span>
                 Ratear frete e desconto proporcionalmente no custo unitário dos itens
@@ -651,7 +658,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
 
             <div className="flex items-center gap-2">
               {savedToast && (
-                <span className="inline-flex items-center gap-1 text-xs text-[#3F6A47] font-medium">
+                <span className="inline-flex items-center gap-1 text-xs text-[#25D366] font-bold">
                   <Check className="w-3.5 h-3.5" />
                   Salvo
                 </span>
@@ -660,7 +667,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 type="button"
                 onClick={handleSaveCostConfig}
                 disabled={savingConfig || !dirtyConfig}
-                className="px-4 py-2 rounded-lg bg-[#171412] text-[#FAF7F2] text-xs font-medium hover:bg-[#3B2B20] disabled:opacity-45 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-45 cursor-pointer"
               >
                 {savingConfig
                   ? 'Salvando...'
@@ -673,25 +680,25 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
 
           {/* Base Summary Cards */}
           <section className="space-y-3">
-            <h2 className="font-serif text-2xl font-semibold text-[#171412]">
+            <h2 className="font-serif text-2xl font-bold text-[#f5d97a]">
               Custo Atual das Bases
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {basesResumo.map(({ def, calc }) => (
                 <div
                   key={def.id}
-                  className="p-4 rounded-xl border border-[#E4D8C5] bg-white space-y-2"
+                  className="p-4 rounded-xl border border-[#333333] bg-[#151515] space-y-2"
                 >
-                  <p className="text-xs font-semibold text-[#171412]">{def.nome}</p>
-                  <p className="font-mono text-xl font-semibold text-[#171412] tabular-nums">
+                  <p className="text-xs font-bold text-[#eeeeee]">{def.nome}</p>
+                  <p className="font-mono text-xl font-bold text-[#25D366] tabular-nums">
                     {formatMlCost(calc.custoPorMl)}
                   </p>
-                  <p className="text-[11px] font-mono text-[#6E5A49]">
+                  <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                     100ml: {formatCurrency(calc.custoPor100ml)} · 1L:{' '}
                     {formatCurrency(calc.custoPorLitro)}
                   </p>
                   {calc.faltando > 0 && (
-                    <p className="text-[11px] text-[#9E3B33]">
+                    <p className="text-[11px] text-[#ff9800] font-semibold">
                       {calc.faltando} ingrediente(s) sem preço
                     </p>
                   )}
@@ -701,17 +708,17 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
           </section>
 
           {/* Ingredients Mapping */}
-          <section className="p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
+          <section className="p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-4">
             <div>
-              <h3 className="font-serif text-xl font-semibold text-[#171412]">
+              <h3 className="font-serif text-xl font-bold text-[#f5d97a]">
                 Ingredientes das Bases (R$/ml)
               </h3>
-              <p className="text-xs text-[#6E5A49]">
+              <p className="text-xs text-[#999999]">
                 Vincule automaticamente a um item comprado ou informe um valor manual por ml.
               </p>
             </div>
 
-            <div className="divide-y divide-[#E4D8C5]">
+            <div className="divide-y divide-[#2a2a2a]">
               {ingredientesConhecidos.map((ing) => {
                 const resolved = resolverCustoIngredienteBase(
                   ing.slug,
@@ -727,8 +734,8 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     className="py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
                   >
                     <div className="lg:col-span-4">
-                      <p className="text-xs font-semibold text-[#171412]">{ing.nome}</p>
-                      <p className="text-[11px] font-mono text-[#6E5A49]">
+                      <p className="text-xs font-bold text-[#eeeeee]">{ing.nome}</p>
+                      <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                         {formatMlCost(resolved.custoMl)} · origem:{' '}
                         {resolved.origem === 'auto'
                           ? `Auto (${resolved.itemInfo?.nome || 'insumo'})`
@@ -754,7 +761,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           }));
                           setDirtyConfig(true);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                        className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                       >
                         <option value="auto">Automático / Vínculo</option>
                         <option value="manual">Manual (R$/ml)</option>
@@ -775,7 +782,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                             }));
                             setDirtyConfig(true);
                           }}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs bg-white"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                         >
                           <option value="">Auto-detectar nas compras</option>
                           {itensLiquidos.map((it) => (
@@ -802,7 +809,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       )}
                     </div>
 
-                    <div className="lg:col-span-2 text-right font-mono text-xs font-semibold text-[#171412]">
+                    <div className="lg:col-span-2 text-right font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
                       {formatMlCost(resolved.custoMl)}
                     </div>
                   </div>
@@ -812,17 +819,17 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
           </section>
 
           {/* Standard Packaging Slots */}
-          <section className="p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
+          <section className="p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-4">
             <div>
-              <h3 className="font-serif text-xl font-semibold text-[#171412]">
+              <h3 className="font-serif text-xl font-bold text-[#f5d97a]">
                 Frascos & Embalagens Padrão (R$/un)
               </h3>
-              <p className="text-xs text-[#6E5A49]">
+              <p className="text-xs text-[#999999]">
                 Estes valores alimentam o Simulador de Custos e todas as Fichas Técnicas.
               </p>
             </div>
 
-            <div className="divide-y divide-[#E4D8C5]">
+            <div className="divide-y divide-[#2a2a2a]">
               {EMBALAGENS_PADRAO_SLOTS.map((slot) => {
                 const resolved = resolverCustoEmbalagem(
                   slot.key,
@@ -837,8 +844,8 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     className="py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
                   >
                     <div className="lg:col-span-4">
-                      <p className="text-xs font-semibold text-[#171412]">{slot.nome}</p>
-                      <p className="text-[11px] font-mono text-[#6E5A49]">
+                      <p className="text-xs font-bold text-[#eeeeee]">{slot.nome}</p>
+                      <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                         {formatCurrency(resolved.custoUn)}/un ·{' '}
                         {resolved.origem === 'auto'
                           ? `Auto (${resolved.itemInfo?.nome || 'insumo'})`
@@ -864,7 +871,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           }));
                           setDirtyConfig(true);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                        className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                       >
                         <option value="auto">Automático / Vínculo</option>
                         <option value="manual">Manual (R$/un)</option>
@@ -885,7 +892,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                             }));
                             setDirtyConfig(true);
                           }}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs bg-white"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                         >
                           <option value="">Auto-detectar nas compras</option>
                           {itensUnitarios.map((it) => (
@@ -912,7 +919,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       )}
                     </div>
 
-                    <div className="lg:col-span-2 text-right font-mono text-xs font-semibold text-[#171412]">
+                    <div className="lg:col-span-2 text-right font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
                       {formatCurrency(resolved.custoUn)}/un
                     </div>
                   </div>
@@ -923,17 +930,17 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
 
           {/* Extra Packaging Items */}
           {embalagensExtras.length > 0 && (
-            <section className="p-5 rounded-xl border border-[#E4D8C5] bg-white space-y-4">
+            <section className="p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-4">
               <div>
-                <h3 className="font-serif text-xl font-semibold text-[#171412]">
+                <h3 className="font-serif text-xl font-bold text-[#f5d97a]">
                   Embalagens Extras (Fitas, Lacres, Cartões, Amostras)
                 </h3>
-                <p className="text-xs text-[#6E5A49]">
+                <p className="text-xs text-[#999999]">
                   Ative os itens adicionais que devem compor o custo de cada perfume envasado.
                 </p>
               </div>
 
-              <div className="divide-y divide-[#E4D8C5]">
+              <div className="divide-y divide-[#2a2a2a]">
                 {embalagensExtras.map((ex) => {
                   const reg = ex.reg;
                   return (
@@ -955,11 +962,11 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                             }));
                             setDirtyConfig(true);
                           }}
-                          className="accent-[#171412] w-4 h-4"
+                          className="accent-[#c9a227] w-4 h-4"
                         />
                         <div>
-                          <p className="text-xs font-semibold text-[#171412]">{ex.nome}</p>
-                          <p className="text-[11px] font-mono text-[#6E5A49]">
+                          <p className="text-xs font-bold text-[#eeeeee]">{ex.nome}</p>
+                          <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                             {ex.itemInfo.quantidade || 'sem qtd'} · {formatCurrency(ex.custoUn)}/un
                           </p>
                         </div>
@@ -979,7 +986,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                             }));
                             setDirtyConfig(true);
                           }}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] text-xs bg-[#FAF7F2]"
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] text-xs text-white bg-[#111111] focus:outline-none focus:border-[#c9a227]"
                         >
                           <option value="auto">Auto da compra</option>
                           <option value="manual">Manual (R$/un)</option>
@@ -1005,7 +1012,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         )}
                       </div>
 
-                      <div className="lg:col-span-2 text-right font-mono text-xs font-semibold text-[#171412]">
+                      <div className="lg:col-span-2 text-right font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
                         {ex.ativo ? formatCurrency(ex.custoUn) : 'Inativo'}
                       </div>
                     </div>
