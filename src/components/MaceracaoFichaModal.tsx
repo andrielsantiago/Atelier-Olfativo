@@ -96,8 +96,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   const calc = calcularDiasMac(record.dataInicio, record.diasTotais);
   const dataFinal = calcularDataFinalMac(record.dataInicio, record.diasTotais);
   const situacao = fraseSituacaoMac(record, calc);
-  const tams: TamanhoML[] =
-    record.tamanhosCatalogo.length > 0 ? record.tamanhosCatalogo : [30, 50, 100];
+  const tams: TamanhoML[] = record.tamanhosCatalogo;
 
   const handleCopyFicha = async () => {
     const txt = gerarTextoFichaMac(record, custoRes);
@@ -177,7 +176,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               {record.numeroLote || 'LOTE'} · Inspirado em {record.insp}
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#f5d97a] mt-0.5">
-              {record.nome}
+              {record.nome || record.essenciaNome || record.insp || record.numeroLote || 'Sem nome'}
             </h2>
             <p className="text-xs text-[#bbbbbb] mt-1">
               {record.genero} · {record.concentracao}% ·{' '}
@@ -229,7 +228,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 Essência & Fornecedor
               </p>
               <p className="text-sm font-bold text-white">
-                {record.essenciaNome || record.nome}
+                {record.essenciaNome || record.nome || record.insp}
               </p>
               <p className="text-xs text-[#bbbbbb]">
                 Casa: {record.casaEssencia || 'Não informada'} · Custo:{' '}
@@ -300,47 +299,53 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {tams.map((tam) => {
-                  const b = custoRes.tamanhos[tam];
-                  const qtd = record.frascosLote?.[String(tam) as '30' | '50' | '100'] || 0;
-                  return (
-                    <div
-                      key={tam}
-                      className="p-3 rounded-lg border border-[#d4af37]/30 bg-[#0d0d0d] space-y-1.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between border-b border-dashed border-[#262626] pb-1.5">
-                        <span className="font-bold text-[#f5d97a]">
-                          {tam}ml {qtd > 0 ? `(${qtd} un)` : ''}
-                        </span>
-                        <span className="font-serif text-base font-bold text-[#25D366]">
-                          {formatCurrency(b.total)}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#aaaaaa] space-y-0.5 font-mono">
-                        <div className="flex justify-between">
-                          <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
-                          <span>{formatCurrency(b.custoEss)}</span>
+              {tams.length === 0 ? (
+                <p className="text-xs text-[#999999]">
+                  Nenhum frasco vinculado a este lote ainda. Edite esta maceração para selecionar os frascos após cadastrá-los em Insumos.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {tams.map((tam) => {
+                    const b = custoRes.tamanhos[tam];
+                    const qtd = record.frascosLote?.[String(tam) as '30' | '50' | '100'] || 0;
+                    return (
+                      <div
+                        key={tam}
+                        className="p-3 rounded-lg border border-[#d4af37]/30 bg-[#0d0d0d] space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-dashed border-[#262626] pb-1.5">
+                          <span className="font-bold text-[#f5d97a]">
+                            {tam}ml {qtd > 0 ? `(${qtd} un)` : ''}
+                          </span>
+                          <span className="font-serif text-base font-bold text-[#25D366]">
+                            {formatCurrency(b.total)}
+                          </span>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
-                          <span>{formatCurrency(b.custoBase)}</span>
-                        </div>
-                        {b.custoRateioSobra > 0 && (
-                          <div className="flex justify-between text-[#ff9800]">
-                            <span>Rateio sobra</span>
-                            <span>{formatCurrency(b.custoRateioSobra)}</span>
+                        <div className="text-[11px] text-[#aaaaaa] space-y-0.5 font-mono">
+                          <div className="flex justify-between">
+                            <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
+                            <span>{formatCurrency(b.custoEss)}</span>
                           </div>
-                        )}
-                        <div className="flex justify-between">
-                          <span>Frasco + Embalagens</span>
-                          <span>{formatCurrency(b.custoEmbalagem)}</span>
+                          <div className="flex justify-between">
+                            <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
+                            <span>{formatCurrency(b.custoBase)}</span>
+                          </div>
+                          {b.custoRateioSobra > 0 && (
+                            <div className="flex justify-between text-[#ff9800]">
+                              <span>Rateio sobra</span>
+                              <span>{formatCurrency(b.custoRateioSobra)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span>Frasco + Embalagens</span>
+                            <span>{formatCurrency(b.custoEmbalagem)}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

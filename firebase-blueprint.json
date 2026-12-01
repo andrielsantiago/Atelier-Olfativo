@@ -102,7 +102,7 @@
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "numeroLote": { "type": "string", "maxLength": 30 },
-        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nome": { "type": "string", "minLength": 0, "maxLength": 120 },
         "insp": { "type": "string", "minLength": 1, "maxLength": 120 },
         "genero": { "type": "string", "enum": ["feminino", "masculino", "compartilhado"] },
         "essenciaInsumoKey": { "type": "string", "maxLength": 160 },

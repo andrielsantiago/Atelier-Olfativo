@@ -366,7 +366,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                         {m.casaEssencia ? ` · ${m.casaEssencia}` : ''}
                       </p>
                       <h2 className="font-serif text-2xl font-bold text-[#f5d97a] mt-0.5">
-                        {m.nome}
+                        {m.nome || m.essenciaNome || m.insp || m.numeroLote || 'Sem nome'}
                       </h2>
                       <p className="text-xs text-[#bbbbbb] mt-0.5">
                         {m.baseNome || m.baseId}
@@ -532,7 +532,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteId(m.id)}
                       className="p-1.5 text-[#888888] hover:text-[#ff6b6b] cursor-pointer"
-                      aria-label={`Excluir ${m.nome}`}
+                      aria-label={`Excluir ${m.nome || m.insp || m.numeroLote}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

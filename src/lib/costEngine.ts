@@ -1461,11 +1461,12 @@ export function gerarTextoFichaMac(
   const dataIni = formatPtBrDateUTC(m.dataInicio);
   const dataFim = calcularDataFinalMac(m.dataInicio, m.diasTotais).formatted;
 
+  const tituloFicha = m.nome || m.essenciaNome || m.insp || m.numeroLote || 'Sem nome';
   const lines: string[] = [
-    `FICHA TÉCNICA — ${m.nome}${m.numeroLote ? ` (${m.numeroLote})` : ''}`,
+    `FICHA TÉCNICA — ${tituloFicha}${m.numeroLote ? ` (${m.numeroLote})` : ''}`,
     `Inspirado em: ${m.insp}`,
     `Gênero: ${m.genero} | Manipulação: ${m.manipulado}`,
-    `Essência: ${m.essenciaNome || m.nome}${m.casaEssencia ? ` (${m.casaEssencia})` : ''}`,
+    `Essência: ${m.essenciaNome || tituloFicha}${m.casaEssencia ? ` (${m.casaEssencia})` : ''}`,
     `Concentração: ${m.concentracao}% | Qtd. Essência: ${m.volumeLote}`,
     `Base: ${m.baseNome || m.baseId}`,
   ];
@@ -1490,8 +1491,8 @@ export function gerarTextoFichaMac(
     );
   }
 
-  const tams = m.tamanhosCatalogo.length > 0 ? m.tamanhosCatalogo : ([30, 50, 100] as TamanhoML[]);
-  if (custoRes && (custoRes.essenciaMl > 0 || custoRes.baseInfo.custoPorMl > 0)) {
+  const tams = m.tamanhosCatalogo;
+  if (tams.length > 0 && custoRes && (custoRes.essenciaMl > 0 || custoRes.baseInfo.custoPorMl > 0)) {
     const custos = tams
       .map((t) => `${t}ml: ${formatCurrency(custoRes.tamanhos[t].total)}`)
       .join(' | ');

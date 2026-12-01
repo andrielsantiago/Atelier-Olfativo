@@ -339,7 +339,7 @@ export function subscribeAtelierData(
                     pct: Number(i?.pct || 0),
                   }))
                 : null,
-              tamanhosCatalogo: rawTams.length > 0 ? rawTams : ([50] as TamanhoML[]),
+              tamanhosCatalogo: rawTams,
               frascosCustom: {
                 '30': String(r.frascosCustom?.['30'] || ''),
                 '50': String(r.frascosCustom?.['50'] || ''),
@@ -590,7 +590,7 @@ export async function saveMaceracao(
             pct: clampNum(i.pct, 0, 100),
           }))
         : null,
-    tamanhosCatalogo: tamsClean.length > 0 ? tamsClean : [50],
+    tamanhosCatalogo: tamsClean,
     frascosCustom: {
       '30': String(input.frascosCustom?.['30'] || '').slice(0, 160),
       '50': String(input.frascosCustom?.['50'] || '').slice(0, 160),

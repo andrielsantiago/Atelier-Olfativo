@@ -156,7 +156,7 @@ service cloud.firestore {
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && isValidStr(data.numeroLote, 0, 30)
-        && isValidStr(data.nome, 1, 120)
+        && isValidStr(data.nome, 0, 120)
         && isValidStr(data.insp, 1, 120)
         && data.genero in ['feminino', 'masculino', 'compartilhado']
         && isValidStr(data.essenciaInsumoKey, 0, 160)
@@ -178,9 +178,9 @@ service cloud.firestore {
         && isValidStr(data.baseDetalhes, 0, 600)
         && (!('ingredientesCustom' in data) || data.ingredientesCustom == null || (data.ingredientesCustom is list && data.ingredientesCustom.size() <= 30 && (data.ingredientesCustom.size() == 0 || data.ingredientesCustom[0] is map)))
         && data.tamanhosCatalogo is list
-        && data.tamanhosCatalogo.size() >= 1
+        && data.tamanhosCatalogo.size() >= 0
         && data.tamanhosCatalogo.size() <= 3
-        && (data.tamanhosCatalogo[0] is int)
+        && (data.tamanhosCatalogo.size() == 0 || data.tamanhosCatalogo[0] is int)
         && data.frascosCustom is map
         && data.frascosCustom.size() <= 10
         && data.frascosLote is map
