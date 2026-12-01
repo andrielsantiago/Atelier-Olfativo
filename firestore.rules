@@ -208,52 +208,55 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidMaceracaoUpdate(data, userId) {
+    function isValidMaceracaoUpdate(data, prev, userId) {
+      let changed = data.diff(prev).affectedKeys();
       return data.ownerId == request.auth.uid
         && data.ownerId == userId
+        && data.ownerId == prev.ownerId
         && isValidId(data.ownerId)
-        && (!('numeroLote' in data) || isValidStr(data.numeroLote, 0, 30))
-        && (!('nome' in data) || isValidStr(data.nome, 0, 120))
-        && (!('insp' in data) || isValidStr(data.insp, 0, 120))
-        && (!('genero' in data) || data.genero in ['', 'feminino', 'masculino', 'compartilhado'])
-        && (!('essenciaInsumoKey' in data) || isValidStr(data.essenciaInsumoKey, 0, 160))
-        && (!('essenciaNome' in data) || isValidStr(data.essenciaNome, 0, 160))
-        && (!('essenciaCustoMl' in data) || isValidNum(data.essenciaCustoMl, 0, 1000000))
-        && (!('essenciaModoCusto' in data) || data.essenciaModoCusto in ['auto', 'manual'])
-        && (!('casaEssencia' in data) || isValidStr(data.casaEssencia, 0, 120))
-        && (!('concentracao' in data) || isValidStr(data.concentracao, 0, 20))
-        && (!('volumeLote' in data) || isValidStr(data.volumeLote, 0, 40))
-        && (!('essenciaLoteMl' in data) || isValidNum(data.essenciaLoteMl, 0, 1000000))
-        && (!('modoCalculoLote' in data) || data.modoCalculoLote in ['essencia', 'lote'])
-        && (!('manipulado' in data) || data.manipulado in ['volume', 'peso'])
-        && (!('tipoOnde' in data) || data.tipoOnde in ['', 'site', 'vendedor'])
-        && (!('linkSite' in data) || isValidStr(data.linkSite, 0, 320))
-        && (!('nomeVendedor' in data) || isValidStr(data.nomeVendedor, 0, 120))
-        && (!('whatsappVendedor' in data) || isValidStr(data.whatsappVendedor, 0, 20))
-        && (!('baseId' in data) || isValidStr(data.baseId, 0, 60))
-        && (!('baseNome' in data) || isValidStr(data.baseNome, 0, 120))
-        && (!('baseDetalhes' in data) || isValidStr(data.baseDetalhes, 0, 1200))
-        && (!('ingredientesCustom' in data) || data.ingredientesCustom == null || (data.ingredientesCustom is list && data.ingredientesCustom.size() <= 30 && (data.ingredientesCustom.size() == 0 || data.ingredientesCustom[0] is map)))
-        && (!('tamanhosCatalogo' in data) || (data.tamanhosCatalogo is list && data.tamanhosCatalogo.size() <= 3 && (data.tamanhosCatalogo.size() == 0 || data.tamanhosCatalogo[0] is int || data.tamanhosCatalogo[0] is float)))
-        && (!('frascosCustom' in data) || (data.frascosCustom is map && data.frascosCustom.size() <= 10))
-        && (!('frascosLote' in data) || (data.frascosLote is map && data.frascosLote.size() <= 10))
-        && (!('absorverSobraCusto' in data) || data.absorverSobraCusto is bool)
-        && (!('dataInicio' in data) || data.dataInicio is timestamp || isValidStr(data.dataInicio, 1, 40))
-        && (!('diasTotais' in data) || isValidNum(data.diasTotais, 1, 3650))
-        && (!('notasOlfativas' in data) || isValidStringList(data.notasOlfativas, 0, 40))
-        && (!('resultado' in data) || data.resultado in ['', 'aprovado', 'reprovado'])
-        && (!('notaSimilaridade' in data) || isValidNum(data.notaSimilaridade, 0, 10))
-        && (!('notaProjecao' in data) || isValidNum(data.notaProjecao, 0, 10))
-        && (!('notaFixacao' in data) || isValidNum(data.notaFixacao, 0, 10))
-        && (!('notaMedia' in data) || isValidNum(data.notaMedia, 0, 10))
-        && (!('feedback' in data) || isValidStr(data.feedback, 0, 2000))
-        && (!('diario' in data) || (data.diario is list && data.diario.size() <= 100 && (data.diario.size() == 0 || data.diario[0] is map)))
-        && (!('arquivadoHistorico' in data) || data.arquivadoHistorico is bool)
-        && (!('arquivadoEm' in data) || data.arquivadoEm == null || data.arquivadoEm is timestamp)
-        && (!('diasMaceradosFinal' in data) || data.diasMaceradosFinal == null || isValidNum(data.diasMaceradosFinal, 0, 36500))
-        && (!('compartilhada' in data) || data.compartilhada is bool)
-        && (!('shareToken' in data) || (data.shareToken is string && data.shareToken.size() <= 128 && (data.shareToken == '' || isValidId(data.shareToken))))
-        && data.updatedAt is timestamp;
+        && (!('createdAt' in prev) || data.createdAt == prev.createdAt)
+        && data.updatedAt == request.time
+        && (!changed.hasAny(['numeroLote']) || isValidStr(data.numeroLote, 0, 30))
+        && (!changed.hasAny(['nome']) || isValidStr(data.nome, 0, 120))
+        && (!changed.hasAny(['insp']) || isValidStr(data.insp, 1, 120))
+        && (!changed.hasAny(['genero']) || data.genero in ['feminino', 'masculino', 'compartilhado'])
+        && (!changed.hasAny(['essenciaInsumoKey']) || isValidStr(data.essenciaInsumoKey, 0, 160))
+        && (!changed.hasAny(['essenciaNome']) || isValidStr(data.essenciaNome, 0, 160))
+        && (!changed.hasAny(['essenciaCustoMl']) || isValidNum(data.essenciaCustoMl, 0, 1000000))
+        && (!changed.hasAny(['essenciaModoCusto']) || data.essenciaModoCusto in ['auto', 'manual'])
+        && (!changed.hasAny(['casaEssencia']) || isValidStr(data.casaEssencia, 0, 120))
+        && (!changed.hasAny(['concentracao']) || isValidStr(data.concentracao, 1, 20))
+        && (!changed.hasAny(['volumeLote']) || isValidStr(data.volumeLote, 1, 40))
+        && (!changed.hasAny(['essenciaLoteMl']) || isValidNum(data.essenciaLoteMl, 0, 1000000))
+        && (!changed.hasAny(['modoCalculoLote']) || data.modoCalculoLote in ['essencia', 'lote'])
+        && (!changed.hasAny(['manipulado']) || data.manipulado in ['volume', 'peso'])
+        && (!changed.hasAny(['tipoOnde']) || data.tipoOnde in ['', 'site', 'vendedor'])
+        && (!changed.hasAny(['linkSite']) || isValidStr(data.linkSite, 0, 320))
+        && (!changed.hasAny(['nomeVendedor']) || isValidStr(data.nomeVendedor, 0, 120))
+        && (!changed.hasAny(['whatsappVendedor']) || isValidStr(data.whatsappVendedor, 0, 20))
+        && (!changed.hasAny(['baseId']) || isValidStr(data.baseId, 1, 60))
+        && (!changed.hasAny(['baseNome']) || isValidStr(data.baseNome, 0, 120))
+        && (!changed.hasAny(['baseDetalhes']) || isValidStr(data.baseDetalhes, 0, 1200))
+        && (!changed.hasAny(['ingredientesCustom']) || data.ingredientesCustom == null || (data.ingredientesCustom is list && data.ingredientesCustom.size() <= 30 && (data.ingredientesCustom.size() == 0 || data.ingredientesCustom[0] is map)))
+        && (!changed.hasAny(['tamanhosCatalogo']) || (data.tamanhosCatalogo is list && data.tamanhosCatalogo.size() <= 3 && (data.tamanhosCatalogo.size() == 0 || data.tamanhosCatalogo[0] is int)))
+        && (!changed.hasAny(['frascosCustom']) || (data.frascosCustom is map && data.frascosCustom.size() <= 10))
+        && (!changed.hasAny(['frascosLote']) || (data.frascosLote is map && data.frascosLote.size() <= 10))
+        && (!changed.hasAny(['absorverSobraCusto']) || data.absorverSobraCusto is bool)
+        && (!changed.hasAny(['dataInicio']) || data.dataInicio is timestamp)
+        && (!changed.hasAny(['diasTotais']) || isValidInt(data.diasTotais, 1, 3650))
+        && (!changed.hasAny(['notasOlfativas']) || isValidStringList(data.notasOlfativas, 0, 40))
+        && (!changed.hasAny(['resultado']) || data.resultado in ['', 'aprovado', 'reprovado'])
+        && (!changed.hasAny(['notaSimilaridade']) || isValidInt(data.notaSimilaridade, 0, 10))
+        && (!changed.hasAny(['notaProjecao']) || isValidInt(data.notaProjecao, 0, 10))
+        && (!changed.hasAny(['notaFixacao']) || isValidInt(data.notaFixacao, 0, 10))
+        && (!changed.hasAny(['notaMedia']) || isValidNum(data.notaMedia, 0, 10))
+        && (!changed.hasAny(['feedback']) || isValidStr(data.feedback, 0, 2000))
+        && (!changed.hasAny(['diario']) || (data.diario is list && data.diario.size() <= 100 && (data.diario.size() == 0 || data.diario[0] is map)))
+        && (!changed.hasAny(['arquivadoHistorico']) || data.arquivadoHistorico is bool)
+        && (!changed.hasAny(['arquivadoEm']) || data.arquivadoEm == null || data.arquivadoEm is timestamp)
+        && (!changed.hasAny(['diasMaceradosFinal']) || data.diasMaceradosFinal == null || isValidInt(data.diasMaceradosFinal, 0, 36500))
+        && (!changed.hasAny(['compartilhada']) || data.compartilhada is bool)
+        && (!changed.hasAny(['shareToken']) || (data.shareToken is string && data.shareToken.size() <= 128 && (data.shareToken == '' || isValidId(data.shareToken))));
     }
 
     function isValidSharedFicha(data) {
@@ -403,10 +406,7 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(userId)
           && isValidId(macId)
-          && isValidMaceracaoUpdate(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
-          && incoming().updatedAt == request.time
+          && isValidMaceracaoUpdate(incoming(), existing(), userId)
           && (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'numeroLote', 'nome', 'insp', 'genero',

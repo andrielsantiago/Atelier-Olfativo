@@ -103,6 +103,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   onOpenCustos,
 }) => {
   const formScrollRef = useRef<HTMLFormElement>(null);
+  const initSessionRef = useRef('');
 
   const [numeroLote, setNumeroLote] = useState('');
   const [nome, setNome] = useState('');
@@ -205,7 +206,20 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     disponivelPorTam[30] || disponivelPorTam[50] || disponivelPorTam[100];
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initSessionRef.current = '';
+      return;
+    }
+    const sessionKey = editingRecord
+      ? `edit:${editingRecord.id}`
+      : duplicateSource
+        ? `dup:${duplicateSource.id}`
+        : simulatorSeed
+          ? `sim:${simulatorSeed.baseId}:${simulatorSeed.volumeLote}`
+          : 'new';
+    if (initSessionRef.current === sessionKey) return;
+    initSessionRef.current = sessionKey;
+
     setError(null);
     setFieldErrors({});
     setBaseExpanded(false);
@@ -594,8 +608,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setIngredientesCustom((prev) => [...prev, { nome: '', pct: 0 }]);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError(null);
 
     const errs: Record<string, string> = {};
@@ -676,14 +690,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       );
       const firstKey = Object.keys(errs)[0];
       requestAnimationFrame(() => {
-        const el = formScrollRef.current?.querySelector(
-          `[data-field-key="${firstKey}"]`
-        ) as HTMLElement | null;
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else {
-          formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+        requestAnimationFrame(() => {
+          const el = formScrollRef.current?.querySelector(
+            `[data-field-key="${firstKey}"]`
+          ) as HTMLElement | null;
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
       });
       return;
     }
@@ -1980,8 +1996,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               Cancelar
             </button>
             <button
-              type="submit"
-              form="maceracao-modal-form"
+              type="button"
+              onClick={() => void handleSubmit()}
               disabled={saving}
               className="px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
             >
