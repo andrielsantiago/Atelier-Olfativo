@@ -52,6 +52,21 @@ interface MaceracaoFichaModalProps {
   onPreviewShared?: (shareToken: string) => void;
 }
 
+function formatFichaActionError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (raw.startsWith('{') && raw.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.error) {
+        return `${fallback} (${parsed.error}). Tente novamente em instantes.`;
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return raw || fallback;
+}
+
 export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   record,
   uid,
@@ -140,8 +155,10 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       );
       setDiarioTitulo('');
       setDiarioTexto('');
-    } catch (err: any) {
-      setActionError(err?.message || 'Erro ao registrar anotação no diário.');
+    } catch (err: unknown) {
+      setActionError(
+        formatFichaActionError(err, 'Erro ao registrar anotação no diário.')
+      );
     } finally {
       setSavingDiario(false);
     }
@@ -159,8 +176,8 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         record.compartilhada ? record.shareToken : undefined
       );
       setConfirmDeleteEntryIdx(null);
-    } catch (err: any) {
-      setActionError(err?.message || 'Erro ao excluir anotação.');
+    } catch (err: unknown) {
+      setActionError(formatFichaActionError(err, 'Erro ao excluir anotação.'));
     } finally {
       setSavingDiario(false);
     }
@@ -185,8 +202,8 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         );
       }
       onClose();
-    } catch (err: any) {
-      setActionError(err?.message || 'Erro ao atualizar status do lote.');
+    } catch (err: unknown) {
+      setActionError(formatFichaActionError(err, 'Erro ao atualizar status do lote.'));
     } finally {
       setStatusBusy(false);
     }
@@ -210,8 +227,10 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       } catch {
         // Clipboard permission optional
       }
-    } catch (err: any) {
-      setActionError(err?.message || 'Não foi possível gerar o link da ficha.');
+    } catch (err: unknown) {
+      setActionError(
+        formatFichaActionError(err, 'Não foi possível gerar o link da ficha.')
+      );
     } finally {
       setShareBusy(false);
     }
@@ -234,8 +253,8 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     try {
       await revokeMaceracaoShare(uid, record.id, record.shareToken);
       setShareCopied(false);
-    } catch (err: any) {
-      setActionError(err?.message || 'Não foi possível revogar o link.');
+    } catch (err: unknown) {
+      setActionError(formatFichaActionError(err, 'Não foi possível revogar o link.'));
     } finally {
       setShareBusy(false);
     }
@@ -274,7 +293,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
           {actionError && (
-            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
+            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b] break-words">
               {actionError}
             </div>
           )}

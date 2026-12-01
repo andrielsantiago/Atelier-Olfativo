@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Info, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, Info, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { CurrencyInput } from './CurrencyInput';
 import {
   BASES_MAC,
@@ -54,6 +54,40 @@ const DEFAULT_CUSTOM_INGREDIENTS: IngredienteCustom[] = [
   { nome: 'Água Deionizada', pct: 4 },
   { nome: 'Propanediol (Propilenoglicol)', pct: 4 },
 ];
+
+const FIELD_LABELS: Record<string, string> = {
+  numeroLote: 'Nº do Lote',
+  insp: 'Inspirado em',
+  genero: 'Gênero',
+  manipulado: 'Manipulado por',
+  essenciaInsumoKey: 'Essência em Insumos',
+  essenciaNome: 'Nome da Essência',
+  essenciaValorTotal: 'Valor pago na essência',
+  essenciaQtdTotal: 'Qtd total da essência',
+  casaEssencia: 'Casa / Origem',
+  concentracao: 'Concentração (%)',
+  volumeLote: 'Qtd / Volume do lote',
+  baseId: 'Base Utilizada',
+  basePropria: 'Ingredientes da Base Própria',
+  tamanhosCatalogo: 'Frascos do Lote (Seção 4)',
+  dataInicio: 'Data de Início',
+  diasTotais: 'Meta de Dias',
+};
+
+function formatModalSaveError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (raw.startsWith('{') && raw.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.error) {
+        return `Não foi possível salvar no banco de dados (${parsed.error}). Recarregue a página e tente novamente.`;
+      }
+    } catch {
+      // fallback below
+    }
+  }
+  return raw || 'Não foi possível salvar o lote de maceração.';
+}
 
 export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   open,
@@ -127,6 +161,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const indice = useMemo(
     () => construirIndiceItensInsumo(compras, costConfig),
@@ -172,6 +207,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setFieldErrors({});
     setBaseExpanded(false);
     setFrascosExpanded(false);
 
@@ -181,12 +217,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setInsp(editingRecord.insp || '');
       setGenero(editingRecord.genero || '');
       setManipulado(editingRecord.manipulado || 'volume');
+      const insumoAindaExiste =
+        Boolean(editingRecord.essenciaInsumoKey) &&
+        essenciasDisponiveis.some((x) => x.itemKey === editingRecord.essenciaInsumoKey);
       const modo =
-        editingRecord.essenciaInsumoKey && editingRecord.essenciaModoCusto !== 'manual'
+        insumoAindaExiste && editingRecord.essenciaModoCusto !== 'manual'
           ? 'auto'
           : 'manual';
       setEssenciaModoCusto(modo);
-      setEssenciaInsumoKey(editingRecord.essenciaInsumoKey || '');
+      setEssenciaInsumoKey(insumoAindaExiste ? editingRecord.essenciaInsumoKey : '');
       setEssenciaNome(editingRecord.essenciaNome || '');
       if (modo === 'manual' && editingRecord.essenciaCustoMl > 0) {
         setEssenciaQtdTotal(100);
@@ -395,7 +434,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     duplicateSource,
     simulatorSeed,
     maceracoes,
-    essenciasDisponiveis.length,
+    essenciasDisponiveis,
     temAlgumFrascoCadastrado,
     disponivelPorTam.padrao30,
     disponivelPorTam.padrao50,
@@ -485,13 +524,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
   if (!open) return null;
 
-  const showValidationError = (msg: string) => {
-    setError(msg);
-    formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const handleSelectEssenciaInsumo = (key: string) => {
     setEssenciaInsumoKey(key);
+    clearFieldError('essenciaInsumoKey');
     const found = essenciasDisponiveis.find((x) => x.itemKey === key);
     if (found) {
       const cleaned = limparNomeEssenciaSelect(found.nome);
@@ -500,12 +544,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         setEssenciaQtdTotal(100);
         setEssenciaValorTotal(Number((found.custoUnit * 100).toFixed(2)));
       }
-      if (found.fornecedor && !casaEssencia.trim()) setCasaEssencia(found.fornecedor);
+      if (found.fornecedor && !casaEssencia.trim()) {
+        setCasaEssencia(found.fornecedor);
+        clearFieldError('casaEssencia');
+      }
     }
   };
 
   const handleToggleTamanho = (tam: TamanhoML) => {
     if (!temAlgumFrascoCadastrado) return;
+    clearFieldError('tamanhosCatalogo');
     setTamanhosCatalogo((prev) => {
       if (prev.includes(tam)) {
         return prev.filter((t) => t !== tam);
@@ -550,92 +598,97 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     e.preventDefault();
     setError(null);
 
+    const errs: Record<string, string> = {};
+
     if (!numeroLote.trim()) {
-      showValidationError('Informe o número do lote.');
-      return;
+      errs.numeroLote = 'Informe o número do lote.';
     }
     if (!insp.trim()) {
-      showValidationError('Informe em qual fragrância este lote foi inspirado (ou "Criação Autoral").');
-      return;
+      errs.insp = 'Informe a fragrância inspirada (ou "Criação Autoral").';
     }
     if (!genero) {
-      showValidationError('Selecione o gênero do perfume.');
-      return;
+      errs.genero = 'Selecione o gênero do perfume.';
     }
     if (!manipulado) {
-      showValidationError('Selecione como o lote foi manipulado (Volume ou Peso).');
-      return;
+      errs.manipulado = 'Selecione Volume ou Peso.';
     }
 
     if (essenciaModoCusto === 'auto' && essenciasDisponiveis.length > 0) {
       if (!essenciaInsumoKey) {
-        showValidationError('Selecione a essência cadastrada em Insumos.');
-        return;
+        errs.essenciaInsumoKey = 'Selecione uma essência cadastrada em Insumos.';
       }
     } else {
       if (!essenciaNome.trim()) {
-        showValidationError('Informe o nome da essência.');
-        return;
+        errs.essenciaNome = 'Informe o nome da essência.';
       }
-      if (essenciaValorTotal <= 0 || essenciaQtdTotal <= 0) {
-        showValidationError(
-          'Informe o valor total e a quantidade total da essência para o cálculo automático.'
-        );
-        return;
+      if (essenciaValorTotal <= 0) {
+        errs.essenciaValorTotal = 'Informe o valor pago na essência.';
+      }
+      if (essenciaQtdTotal <= 0) {
+        errs.essenciaQtdTotal = 'Informe a quantidade total (ml ou g).';
       }
     }
     if (!casaEssencia.trim()) {
-      showValidationError('Informe a Casa / Origem da essência.');
-      return;
+      errs.casaEssencia = 'Informe a Casa / Origem da essência.';
     }
 
     const concNum = parseDecimalInput(concentracao);
     if (!concentracao.trim() || concNum <= 0 || concNum > 100) {
-      showValidationError('Informe a concentração de essência (%) válida.');
-      return;
+      errs.concentracao = 'Informe uma concentração (%) entre 0,1 e 100.';
     }
 
     const parsedLote = parseQuantidadeInsumo(volumeLote, 'essencia');
     const qtdLoteNum = parsedLote?.qtdBase || parseDecimalInput(volumeLote);
     if (!volumeLote.trim() || qtdLoteNum <= 0) {
-      showValidationError('Informe a quantidade de essência ou volume final do lote.');
-      return;
+      errs.volumeLote = 'Informe a quantidade de essência ou volume do lote.';
     }
 
     if (!baseId) {
-      showValidationError('Selecione uma base para a maceração.');
-      return;
+      errs.baseId = 'Selecione uma base para a maceração.';
     }
     if (baseId === 'propria') {
       const hasEmptyIng = ingredientesCustom.some((i) => !i.nome.trim());
       if (hasEmptyIng) {
-        setBaseExpanded(true);
-        showValidationError('Preencha o nome de todos os ingredientes da Base Própria.');
-        return;
-      }
-      if (Math.abs(somaCustomPct - 100) > 0.2) {
-        setBaseExpanded(true);
-        showValidationError(
-          `A soma da Base Própria está em ${somaCustomPct.toFixed(1)}%. Ajuste para fechar 100%.`
-        );
-        return;
+        errs.basePropria = 'Preencha o nome de todos os ingredientes da Base Própria.';
+      } else if (Math.abs(somaCustomPct - 100) > 0.2) {
+        errs.basePropria = `A soma da Base Própria está em ${somaCustomPct.toFixed(1)}%. Ajuste para fechar 100%.`;
       }
     }
 
     if (temAlgumFrascoCadastrado && tamanhosCatalogo.length === 0) {
-      setFrascosExpanded(true);
-      showValidationError('Selecione pelo menos uma opção de frasco na seção 4.');
-      return;
+      errs.tamanhosCatalogo = 'Selecione pelo menos 1 tamanho de frasco.';
     }
 
     if (!dataInicio) {
-      showValidationError('Informe a data de início da maceração.');
-      return;
+      errs.dataInicio = 'Informe a data de início da maceração.';
     }
     if (!diasTotais.trim() || diasTotaisNum < 1 || diasTotaisNum > 3650) {
-      showValidationError('Informe uma meta de dias válida (entre 1 e 3650 dias).');
+      errs.diasTotais = 'Informe uma meta entre 1 e 3650 dias.';
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      if (errs.basePropria) setBaseExpanded(true);
+      if (errs.tamanhosCatalogo) setFrascosExpanded(true);
+      const missingNames = Object.keys(errs).map((k) => FIELD_LABELS[k] || k);
+      setError(
+        `Faltam ${missingNames.length} campo(s) obrigatório(s): ${missingNames.join(', ')}.`
+      );
+      const firstKey = Object.keys(errs)[0];
+      requestAnimationFrame(() => {
+        const el = formScrollRef.current?.querySelector(
+          `[data-field-key="${firstKey}"]`
+        ) as HTMLElement | null;
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
       return;
     }
+    setFieldErrors({});
+    if (!genero) return;
 
     const baseDef = buscarBaseMacPorId(baseId);
     const baseNomeFinal =
@@ -700,10 +753,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       );
       onSaved();
       onClose();
-    } catch (err: any) {
-      showValidationError(
-        err?.message || 'Não foi possível salvar o lote de maceração.'
-      );
+    } catch (err: unknown) {
+      setError(formatModalSaveError(err));
+      formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }
@@ -742,13 +794,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
         {/* Form Body */}
         <form
+          id="maceracao-modal-form"
           ref={formScrollRef}
+          noValidate
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-6"
         >
           {error && (
-            <div className="p-3 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b] font-semibold">
-              {error}
+            <div className="p-3.5 rounded-xl border border-[#c94a4a] bg-[#c94a4a]/15 text-xs text-[#ff8a8a] font-semibold flex items-start gap-2.5 break-words">
+              <AlertCircle className="w-4 h-4 text-[#ff6b6b] shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
@@ -758,17 +813,29 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               1. Identificação do Lote
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-3" data-field-key="numeroLote">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Nº do Lote *
                 </label>
                 <input
                   type="text"
                   value={numeroLote}
-                  onChange={(e) => setNumeroLote(e.target.value)}
+                  onChange={(e) => {
+                    setNumeroLote(e.target.value);
+                    clearFieldError('numeroLote');
+                  }}
                   placeholder="LOTE-001"
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
+                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227] ${
+                    fieldErrors.numeroLote
+                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                      : 'border-[#3a3a3a]'
+                  }`}
                 />
+                {fieldErrors.numeroLote && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.numeroLote}
+                  </p>
+                )}
               </div>
               <div className="sm:col-span-5">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
@@ -782,26 +849,42 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
-              <div className="sm:col-span-4">
+              <div className="sm:col-span-4" data-field-key="insp">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Inspirado em *
                 </label>
                 <input
                   type="text"
                   value={insp}
-                  onChange={(e) => setInsp(e.target.value)}
+                  onChange={(e) => {
+                    setInsp(e.target.value);
+                    clearFieldError('insp');
+                  }}
                   placeholder="Ex.: Sauvage Elixir / Autoral"
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                    fieldErrors.insp
+                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                      : 'border-[#3a3a3a]'
+                  }`}
                 />
+                {fieldErrors.insp && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.insp}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div className="sm:col-span-7">
+              <div className="sm:col-span-7" data-field-key="genero">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Gênero *
                 </label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div
+                  className={`grid grid-cols-3 gap-1.5 rounded-lg ${
+                    fieldErrors.genero ? 'p-1 border border-[#c94a4a] bg-[#c94a4a]/10' : ''
+                  }`}
+                >
                   {(
                     [
                       { id: 'masculino', label: 'Masculino' },
@@ -812,7 +895,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     <button
                       key={g.id}
                       type="button"
-                      onClick={() => setGenero(g.id)}
+                      onClick={() => {
+                        setGenero(g.id);
+                        clearFieldError('genero');
+                      }}
                       className={`py-2 px-1.5 rounded-lg border text-[11px] sm:text-xs font-bold text-center leading-tight cursor-pointer transition-colors ${
                         genero === g.id
                           ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
@@ -823,8 +909,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </button>
                   ))}
                 </div>
+                {fieldErrors.genero && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.genero}
+                  </p>
+                )}
               </div>
-              <div className="sm:col-span-5">
+              <div className="sm:col-span-5" data-field-key="manipulado">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Manipulado por *
                 </label>
@@ -838,7 +929,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setManipulado(m.id)}
+                      onClick={() => {
+                        setManipulado(m.id);
+                        clearFieldError('manipulado');
+                      }}
                       className={`py-2 px-2 rounded-lg border text-[11px] sm:text-xs font-bold text-center leading-tight cursor-pointer transition-colors ${
                         manipulado === m.id
                           ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
@@ -849,6 +943,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </button>
                   ))}
                 </div>
+                {fieldErrors.manipulado && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.manipulado}
+                  </p>
+                )}
               </div>
             </div>
           </section>
@@ -862,7 +961,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               <div className="flex items-center gap-1.5 text-xs">
                 <button
                   type="button"
-                  onClick={() => setEssenciaModoCusto('auto')}
+                  onClick={() => {
+                    setEssenciaModoCusto('auto');
+                    clearFieldError('essenciaNome');
+                    clearFieldError('essenciaValorTotal');
+                    clearFieldError('essenciaQtdTotal');
+                  }}
                   disabled={essenciasDisponiveis.length === 0}
                   className={`px-2.5 py-1 rounded-md border font-semibold cursor-pointer disabled:opacity-40 ${
                     essenciaModoCusto === 'auto'
@@ -874,7 +978,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEssenciaModoCusto('manual')}
+                  onClick={() => {
+                    setEssenciaModoCusto('manual');
+                    clearFieldError('essenciaInsumoKey');
+                  }}
                   className={`px-2.5 py-1 rounded-md border font-semibold cursor-pointer ${
                     essenciaModoCusto === 'manual'
                       ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
@@ -888,14 +995,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
             {essenciaModoCusto === 'auto' && essenciasDisponiveis.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-8">
+                <div className="sm:col-span-8" data-field-key="essenciaInsumoKey">
                   <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                     Essência Cadastrada em Insumos *
                   </label>
                   <select
                     value={essenciaInsumoKey}
                     onChange={(e) => handleSelectEssenciaInsumo(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+                    className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                      fieldErrors.essenciaInsumoKey
+                        ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                        : 'border-[#3a3a3a]'
+                    }`}
                   >
                     <option value="">Selecione uma essência...</option>
                     {essenciasDisponiveis.map((es) => (
@@ -906,8 +1017,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.essenciaInsumoKey && (
+                    <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                      {fieldErrors.essenciaInsumoKey}
+                    </p>
+                  )}
                 </div>
-                <div className="sm:col-span-4">
+                <div className="sm:col-span-4" data-field-key="casaEssencia">
                   <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                     Casa / Origem *
                   </label>
@@ -915,28 +1031,52 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     type="text"
                     list="casas-essencia-list"
                     value={casaEssencia}
-                    onChange={(e) => setCasaEssencia(e.target.value)}
+                    onChange={(e) => {
+                      setCasaEssencia(e.target.value);
+                      clearFieldError('casaEssencia');
+                    }}
                     placeholder="Ex.: Symrise, Atenas"
-                    className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+                    className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                      fieldErrors.casaEssencia
+                        ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                        : 'border-[#3a3a3a]'
+                    }`}
                   />
+                  {fieldErrors.casaEssencia && (
+                    <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                      {fieldErrors.casaEssencia}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-6">
+                  <div className="sm:col-span-6" data-field-key="essenciaNome">
                     <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                       Nome da Essência *
                     </label>
                     <input
                       type="text"
                       value={essenciaNome}
-                      onChange={(e) => setEssenciaNome(e.target.value)}
+                      onChange={(e) => {
+                        setEssenciaNome(e.target.value);
+                        clearFieldError('essenciaNome');
+                      }}
                       placeholder="Ex.: Essência Bleu"
-                      className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                        fieldErrors.essenciaNome
+                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                          : 'border-[#3a3a3a]'
+                      }`}
                     />
+                    {fieldErrors.essenciaNome && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.essenciaNome}
+                      </p>
+                    )}
                   </div>
-                  <div className="sm:col-span-6">
+                  <div className="sm:col-span-6" data-field-key="casaEssencia">
                     <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                       Casa / Origem *
                     </label>
@@ -944,21 +1084,52 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       type="text"
                       list="casas-essencia-list"
                       value={casaEssencia}
-                      onChange={(e) => setCasaEssencia(e.target.value)}
+                      onChange={(e) => {
+                        setCasaEssencia(e.target.value);
+                        clearFieldError('casaEssencia');
+                      }}
                       placeholder="Ex.: AZ Fragrâncias"
-                      className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                        fieldErrors.casaEssencia
+                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                          : 'border-[#3a3a3a]'
+                      }`}
                     />
+                    {fieldErrors.casaEssencia && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.casaEssencia}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
-                  <div className="sm:col-span-4">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                  <div className="sm:col-span-4" data-field-key="essenciaValorTotal">
                     <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                       Valor pago na essência *
                     </label>
-                    <CurrencyInput value={essenciaValorTotal} onChange={setEssenciaValorTotal} />
+                    <div
+                      className={
+                        fieldErrors.essenciaValorTotal
+                          ? 'rounded-lg ring-1 ring-[#c94a4a]'
+                          : ''
+                      }
+                    >
+                      <CurrencyInput
+                        value={essenciaValorTotal}
+                        onChange={(v) => {
+                          setEssenciaValorTotal(v);
+                          clearFieldError('essenciaValorTotal');
+                        }}
+                      />
+                    </div>
+                    {fieldErrors.essenciaValorTotal && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.essenciaValorTotal}
+                      </p>
+                    )}
                   </div>
-                  <div className="sm:col-span-4">
+                  <div className="sm:col-span-4" data-field-key="essenciaQtdTotal">
                     <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                       Qtd total (ml ou g) *
                     </label>
@@ -967,14 +1138,24 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       min={0}
                       step="0.1"
                       value={essenciaQtdTotal || ''}
-                      onChange={(e) =>
-                        setEssenciaQtdTotal(Math.max(0, Number(e.target.value || 0)))
-                      }
+                      onChange={(e) => {
+                        setEssenciaQtdTotal(Math.max(0, Number(e.target.value || 0)));
+                        clearFieldError('essenciaQtdTotal');
+                      }}
                       placeholder="Ex.: 100"
-                      className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227] ${
+                        fieldErrors.essenciaQtdTotal
+                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                          : 'border-[#3a3a3a]'
+                      }`}
                     />
+                    {fieldErrors.essenciaQtdTotal && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.essenciaQtdTotal}
+                      </p>
+                    )}
                   </div>
-                  <div className="sm:col-span-4 p-2.5 rounded-lg border border-[#d4af37]/30 bg-[#111111] flex flex-col justify-center">
+                  <div className="sm:col-span-4 p-2.5 rounded-lg border border-[#d4af37]/30 bg-[#111111] flex flex-col justify-center sm:mt-5">
                     <span className="text-[10px] uppercase tracking-wider text-[#888888] font-semibold">
                       Custo/ml (automático)
                     </span>
@@ -1058,17 +1239,24 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               3. Fórmula, Base e Rendimento do Lote
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <div className="sm:col-span-5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+              <div className="sm:col-span-5" data-field-key="concentracao">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Concentração de Essência (%) *
                 </label>
-                <div className="flex items-center gap-1.5">
+                <div
+                  className={`flex items-center gap-1.5 rounded-lg ${
+                    fieldErrors.concentracao ? 'p-1 border border-[#c94a4a] bg-[#c94a4a]/10' : ''
+                  }`}
+                >
                   {['25', '26', '27'].map((pct) => (
                     <button
                       key={pct}
                       type="button"
-                      onClick={() => setConcentracao(pct)}
+                      onClick={() => {
+                        setConcentracao(pct);
+                        clearFieldError('concentracao');
+                      }}
                       className={`px-2.5 py-2 rounded-lg border font-mono text-xs font-bold cursor-pointer transition-colors ${
                         concentracao === pct
                           ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
@@ -1081,11 +1269,19 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   <input
                     type="text"
                     value={concentracao}
-                    onChange={(e) => setConcentracao(e.target.value)}
+                    onChange={(e) => {
+                      setConcentracao(e.target.value);
+                      clearFieldError('concentracao');
+                    }}
                     placeholder="%"
                     className="w-20 px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
+                {fieldErrors.concentracao && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.concentracao}
+                  </p>
+                )}
               </div>
 
               <div className="sm:col-span-4">
@@ -1104,7 +1300,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </select>
               </div>
 
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-3" data-field-key="volumeLote">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   {modoCalculoLote === 'essencia'
                     ? 'Essência (ml ou g) *'
@@ -1113,10 +1309,22 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 <input
                   type="text"
                   value={volumeLote}
-                  onChange={(e) => setVolumeLote(e.target.value)}
+                  onChange={(e) => {
+                    setVolumeLote(e.target.value);
+                    clearFieldError('volumeLote');
+                  }}
                   placeholder="100"
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
+                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227] ${
+                    fieldErrors.volumeLote
+                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                      : 'border-[#3a3a3a]'
+                  }`}
                 />
+                {fieldErrors.volumeLote && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.volumeLote}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1139,7 +1347,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             )}
 
             {/* Retractable Base Selector with Exposed Formula */}
-            <div className="rounded-xl border border-[#c9a227]/50 bg-[#111111] overflow-hidden">
+            <div
+              data-field-key="basePropria"
+              className={`rounded-xl border bg-[#111111] overflow-hidden ${
+                fieldErrors.basePropria || fieldErrors.baseId
+                  ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                  : 'border-[#c9a227]/50'
+              }`}
+            >
               <div className="p-3.5 flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1159,6 +1374,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   {formulaExpostaLinhas.length > 0 && (
                     <p className="text-xs font-mono text-[#cccccc] leading-relaxed">
                       Fórmula: {formulaExpostaLinhas.join(' · ')}
+                    </p>
+                  )}
+                  {(fieldErrors.basePropria || fieldErrors.baseId) && (
+                    <p className="text-[11px] text-[#ff6b6b] font-semibold">
+                      {fieldErrors.basePropria || fieldErrors.baseId}
                     </p>
                   )}
                 </div>
@@ -1195,6 +1415,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             type="button"
                             onClick={() => {
                               setBaseId(b.id);
+                              clearFieldError('baseId');
+                              clearFieldError('basePropria');
                               if (b.id !== 'propria') {
                                 setBaseExpanded(false);
                               }
@@ -1232,6 +1454,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             type="button"
                             onClick={() => {
                               setBaseId(b.id);
+                              clearFieldError('baseId');
                               setBaseExpanded(false);
                             }}
                             className="p-2.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-left cursor-pointer"
@@ -1263,13 +1486,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                           <input
                             type="text"
                             value={ing.nome}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              clearFieldError('basePropria');
                               setIngredientesCustom((prev) =>
                                 prev.map((row, i) =>
                                   i === idx ? { ...row, nome: e.target.value } : row
                                 )
-                              )
-                            }
+                              );
+                            }}
                             placeholder="Ingrediente"
                             className="flex-1 px-2.5 py-1.5 rounded-md border border-[#3a3a3a] bg-[#111111] text-xs text-white"
                           />
@@ -1280,22 +1504,24 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                               min="0"
                               max="100"
                               value={ing.pct}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                clearFieldError('basePropria');
                                 setIngredientesCustom((prev) =>
                                   prev.map((row, i) =>
                                     i === idx ? { ...row, pct: Number(e.target.value || 0) } : row
                                   )
-                                )
-                              }
+                                );
+                              }}
                               className="w-20 px-2.5 py-1.5 rounded-md border border-[#3a3a3a] bg-[#111111] font-mono text-xs text-[#f5d97a]"
                             />
                             <span className="text-xs text-[#888888]">%</span>
                           </div>
                           <button
                             type="button"
-                            onClick={() =>
-                              setIngredientesCustom((prev) => prev.filter((_, i) => i !== idx))
-                            }
+                            onClick={() => {
+                              clearFieldError('basePropria');
+                              setIngredientesCustom((prev) => prev.filter((_, i) => i !== idx));
+                            }}
                             disabled={ingredientesCustom.length <= 1}
                             className="p-1.5 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded disabled:opacity-30 cursor-pointer"
                           >
@@ -1319,12 +1545,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           </section>
 
           {/* 4. Envase, Frascos e Sobra (Retractable) */}
-          <section className="pt-3 border-t border-[#2c2c2c]">
+          <section className="pt-3 border-t border-[#2c2c2c]" data-field-key="tamanhosCatalogo">
             <div
               className={`rounded-xl border overflow-hidden ${
-                temAlgumFrascoCadastrado
-                  ? 'border-[#3a3a3a] bg-[#141414]'
-                  : 'border-[#333333] bg-[#121212]'
+                fieldErrors.tamanhosCatalogo
+                  ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40 bg-[#141414]'
+                  : temAlgumFrascoCadastrado
+                    ? 'border-[#3a3a3a] bg-[#141414]'
+                    : 'border-[#333333] bg-[#121212]'
               }`}
             >
               {/* Retractable Header */}
@@ -1335,10 +1563,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     {temAlgumFrascoCadastrado ? '*' : ''}
                   </h3>
                   {temAlgumFrascoCadastrado ? (
-                    <p className="text-xs font-mono text-[#bbbbbb] tabular-nums">
-                      {tamanhosCatalogo.length > 0
-                        ? `Selecionados: ${tamanhosCatalogo.map((t) => `${t}ml`).join(', ')}`
-                        : 'Nenhum tamanho selecionado — escolha ao menos 1 opção'}
+                    <p
+                      className={`text-xs font-mono tabular-nums ${
+                        fieldErrors.tamanhosCatalogo
+                          ? 'text-[#ff6b6b] font-bold'
+                          : 'text-[#bbbbbb]'
+                      }`}
+                    >
+                      {fieldErrors.tamanhosCatalogo
+                        ? fieldErrors.tamanhosCatalogo
+                        : tamanhosCatalogo.length > 0
+                          ? `Selecionados: ${tamanhosCatalogo.map((t) => `${t}ml`).join(', ')}`
+                          : 'Nenhum tamanho selecionado — escolha ao menos 1 opção'}
                       {previewCusto.volumeEnvasado > 0 &&
                         ` · Envasado: ${formatVolumeMl(previewCusto.volumeEnvasado)}ml`}
                     </p>
@@ -1538,19 +1774,31 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               5. Cronograma e Pirâmide / Notas Olfativas
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+              <div data-field-key="dataInicio">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Data de Início *
                 </label>
                 <input
                   type="date"
                   value={dataInicio}
-                  onChange={(e) => setDataInicio(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-white"
+                  onChange={(e) => {
+                    setDataInicio(e.target.value);
+                    clearFieldError('dataInicio');
+                  }}
+                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-white ${
+                    fieldErrors.dataInicio
+                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                      : 'border-[#3a3a3a]'
+                  }`}
                 />
+                {fieldErrors.dataInicio && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.dataInicio}
+                  </p>
+                )}
               </div>
-              <div>
+              <div data-field-key="diasTotais">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Meta de Dias (Maceração) *
                 </label>
@@ -1559,14 +1807,24 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   inputMode="numeric"
                   maxLength={4}
                   value={diasTotais}
-                  onChange={(e) =>
-                    setDiasTotais(e.target.value.replace(/\D/g, '').slice(0, 4))
-                  }
+                  onChange={(e) => {
+                    setDiasTotais(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    clearFieldError('diasTotais');
+                  }}
                   placeholder="Ex.: 30"
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
+                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227] ${
+                    fieldErrors.diasTotais
+                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                      : 'border-[#3a3a3a]'
+                  }`}
                 />
+                {fieldErrors.diasTotais && (
+                  <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                    {fieldErrors.diasTotais}
+                  </p>
+                )}
               </div>
-              <div className="p-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex flex-col justify-center">
+              <div className="p-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex flex-col justify-center sm:mt-5">
                 <span className="text-[11px] text-[#999999]">Previsão de Término</span>
                 <span className="font-mono text-sm font-bold text-[#f5d97a]">
                   {dataFinalPreview.formatted}
@@ -1704,26 +1962,36 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         </form>
 
         {/* Footer */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex items-center justify-end gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-full border border-[#555555] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={saving}
-            className="px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
-          >
-            {saving
-              ? 'Salvando...'
-              : editingRecord
-                ? 'Salvar Alterações'
-                : 'Salvar Maceração'}
-          </button>
+        <div className="border-t border-[#d4af37]/25 bg-[#151515] shrink-0">
+          {error && (
+            <div className="px-5 sm:px-7 pt-3 pb-0">
+              <div className="px-3 py-2 rounded-lg border border-[#c94a4a]/80 bg-[#c94a4a]/15 text-[11px] text-[#ff8a8a] font-semibold flex items-start gap-2 break-words">
+                <AlertCircle className="w-3.5 h-3.5 text-[#ff6b6b] shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            </div>
+          )}
+          <div className="px-5 sm:px-7 py-4 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-full border border-[#555555] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form="maceracao-modal-form"
+              disabled={saving}
+              className="px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
+            >
+              {saving
+                ? 'Salvando...'
+                : editingRecord
+                  ? 'Salvar Alterações'
+                  : 'Salvar Maceração'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

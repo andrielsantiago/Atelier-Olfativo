@@ -591,9 +591,9 @@ export async function saveMaceracao(
       input.tipoOnde === 'vendedor'
         ? input.whatsappVendedor.replace(/\D/g, '').slice(0, 20)
         : '',
-    baseId: input.baseId.trim().slice(0, 60),
+    baseId: (input.baseId || 'clean-nickson').trim().slice(0, 60) || 'clean-nickson',
     baseNome: input.baseNome.trim().slice(0, 120),
-    baseDetalhes: input.baseDetalhes.trim().slice(0, 600),
+    baseDetalhes: input.baseDetalhes.trim().slice(0, 1200),
     ingredientesCustom:
       input.baseId === 'propria' && Array.isArray(input.ingredientesCustom)
         ? input.ingredientesCustom.slice(0, 30).map((i) => ({
@@ -639,15 +639,15 @@ export async function saveMaceracao(
         if (shareSnap.exists()) {
           await updateDoc(shareRef, {
             numeroLote: mutableFields.numeroLote,
-            insp: mutableFields.insp,
+            insp: mutableFields.insp || mutableFields.nome || 'Criação Autoral',
             genero: mutableFields.genero,
             casaEssencia: mutableFields.casaEssencia,
-            concentracao: mutableFields.concentracao,
-            volumeLote: mutableFields.volumeLote,
+            concentracao: mutableFields.concentracao || '25',
+            volumeLote: mutableFields.volumeLote || '100',
             essenciaLoteMl: mutableFields.essenciaLoteMl,
             modoCalculoLote: mutableFields.modoCalculoLote,
             manipulado: mutableFields.manipulado,
-            baseId: mutableFields.baseId,
+            baseId: mutableFields.baseId || 'clean-nickson',
             baseNome: mutableFields.baseNome,
             baseDetalhes: mutableFields.baseDetalhes,
             dataInicio: mutableFields.dataInicio,
@@ -848,30 +848,42 @@ export async function shareMaceracaoFicha(
     data: String(d.data || new Date().toISOString()).slice(0, 40),
   }));
 
+  const generoClean =
+    record.genero === 'feminino' ||
+    record.genero === 'masculino' ||
+    record.genero === 'compartilhado'
+      ? record.genero
+      : 'compartilhado';
+
   const payload = stripUndefinedDeep({
     ownerId: uid,
     macId: record.id,
     numeroLote: (record.numeroLote || '').trim().slice(0, 30),
-    insp: (record.insp || record.nome || 'Criação Autoral').trim().slice(0, 120),
-    genero: record.genero,
+    insp: (record.insp || record.nome || 'Criação Autoral').trim().slice(0, 120) || 'Criação Autoral',
+    genero: generoClean,
     casaEssencia: (record.casaEssencia || '').trim().slice(0, 120),
-    concentracao: (record.concentracao || '').trim().slice(0, 20),
-    volumeLote: (record.volumeLote || '').trim().slice(0, 40),
+    concentracao: (record.concentracao || '').trim().slice(0, 20) || '25',
+    volumeLote:
+      (record.volumeLote || '').trim().slice(0, 40) ||
+      (record.essenciaLoteMl > 0 ? String(record.essenciaLoteMl) : '100'),
     essenciaLoteMl: clampNum(record.essenciaLoteMl, 0, 1000000),
     modoCalculoLote: record.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
     manipulado: record.manipulado === 'peso' ? 'peso' : 'volume',
-    baseId: (record.baseId || '').trim().slice(0, 60),
+    baseId: (record.baseId || '').trim().slice(0, 60) || 'clean-nickson',
     baseNome: (record.baseNome || '').trim().slice(0, 120),
-    baseDetalhes: (record.baseDetalhes || '').trim().slice(0, 600),
+    baseDetalhes: (record.baseDetalhes || '').trim().slice(0, 1200),
     dataInicio: Timestamp.fromDate(
       isNaN(dateObj.getTime()) ? new Date() : dateObj
     ),
-    diasTotais: clampInt(record.diasTotais, 1, 3650),
+    diasTotais: clampInt(record.diasTotais || 30, 1, 3650),
     notasOlfativas: (record.notasOlfativas || [])
       .slice(0, 40)
       .map((n) => String(n).trim().slice(0, 80))
       .filter(Boolean),
-    resultado: record.resultado || '',
+    resultado:
+      record.resultado === 'aprovado' || record.resultado === 'reprovado'
+        ? record.resultado
+        : '',
     notaSimilaridade: clampInt(record.notaSimilaridade, 0, 10),
     notaProjecao: clampInt(record.notaProjecao, 0, 10),
     notaFixacao: clampInt(record.notaFixacao, 0, 10),
@@ -892,7 +904,7 @@ export async function shareMaceracaoFicha(
     if (record.shareToken && /^[a-zA-Z0-9_-]{1,128}$/.test(record.shareToken)) {
       const oldShareRef = doc(db, 'sharedFichas', record.shareToken);
       const oldSnap = await getDoc(oldShareRef);
-      if (oldSnap.exists()) {
+      if (oldSnap.exists() && oldSnap.data()?.ownerId === uid) {
         batch.delete(oldShareRef);
       }
     }
