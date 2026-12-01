@@ -12,6 +12,8 @@ import {
   limparNomeEssenciaSelect,
   listarEssenciasInsumos,
   listarFrascosInsumos,
+  parseDecimalInput,
+  sanitizeDecimalInput,
 } from '../lib/costEngine';
 import {
   CostProductionConfig,
@@ -36,11 +38,11 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
   const [baseId, setBaseId] = useState('turbo-nickson-v2');
   const [concentracao, setConcentracao] = useState('26');
   const [essenciaValorPago, setEssenciaValorPago] = useState(120);
-  const [essenciaQtdCompradaMl, setEssenciaQtdCompradaMl] = useState(100);
+  const [essenciaQtdCompradaInput, setEssenciaQtdCompradaInput] = useState('100');
   const [selectedInsumoKey, setSelectedInsumoKey] = useState('');
   const [essenciaNome, setEssenciaNome] = useState('');
 
-  const [essenciaUsadaLoteMl, setEssenciaUsadaLoteMl] = useState(100);
+  const [essenciaUsadaLoteInput, setEssenciaUsadaLoteInput] = useState('100');
   const [tamanhosAtivos, setTamanhosAtivos] = useState<TamanhoML[]>([30, 50, 100]);
   const [frascosLote, setFrascosLote] = useState<Record<'30' | '50' | '100', number>>({
     '30': 0,
@@ -65,6 +67,15 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
   const frascosDisponiveis = useMemo(
     () => listarFrascosInsumos(indice),
     [indice]
+  );
+
+  const essenciaQtdCompradaMl = useMemo(
+    () => parseDecimalInput(essenciaQtdCompradaInput),
+    [essenciaQtdCompradaInput]
+  );
+  const essenciaUsadaLoteMl = useMemo(
+    () => parseDecimalInput(essenciaUsadaLoteInput),
+    [essenciaUsadaLoteInput]
   );
 
   const essenciaCustoPorMl = useMemo(() => {
@@ -115,8 +126,8 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     if (found.temMedida && found.custoUnit > 0) {
       const mlAprox = Math.round(found.custoEfetivo / found.custoUnit);
       if (mlAprox > 0) {
-        setEssenciaQtdCompradaMl(mlAprox);
-        setEssenciaUsadaLoteMl(mlAprox);
+        setEssenciaQtdCompradaInput(String(mlAprox));
+        setEssenciaUsadaLoteInput(String(mlAprox));
       }
     }
   };
@@ -243,13 +254,13 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 Qtd comprada (ml ou g)
               </label>
               <input
-                type="number"
-                min={1}
-                step="0.1"
-                value={essenciaQtdCompradaMl}
+                type="text"
+                inputMode="decimal"
+                value={essenciaQtdCompradaInput}
                 onChange={(e) =>
-                  setEssenciaQtdCompradaMl(Math.max(0, Number(e.target.value || 0)))
+                  setEssenciaQtdCompradaInput(sanitizeDecimalInput(e.target.value))
                 }
+                placeholder="Ex.: 100"
                 className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
               />
             </div>
@@ -305,8 +316,10 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 ))}
                 <input
                   type="text"
+                  inputMode="decimal"
                   value={concentracao}
-                  onChange={(e) => setConcentracao(e.target.value)}
+                  onChange={(e) => setConcentracao(sanitizeDecimalInput(e.target.value))}
+                  placeholder="26"
                   className="w-20 px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
                 />
               </div>
@@ -317,13 +330,13 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 Essência usada neste lote (ml)
               </label>
               <input
-                type="number"
-                min={1}
-                step="1"
-                value={essenciaUsadaLoteMl}
+                type="text"
+                inputMode="decimal"
+                value={essenciaUsadaLoteInput}
                 onChange={(e) =>
-                  setEssenciaUsadaLoteMl(Math.max(0, Number(e.target.value || 0)))
+                  setEssenciaUsadaLoteInput(sanitizeDecimalInput(e.target.value))
                 }
+                placeholder="Ex.: 100"
                 className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
               />
             </div>
@@ -390,13 +403,17 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                     </button>
                   </div>
                   <input
-                    type="number"
-                    min={0}
-                    value={frascosLote[key]}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={frascosLote[key] === 0 ? '' : String(frascosLote[key])}
                     onChange={(e) =>
                       setFrascosLote((prev) => ({
                         ...prev,
-                        [key]: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
+                        [key]: Math.max(
+                          0,
+                          parseInt(e.target.value.replace(/\D/g, '') || '0', 10) || 0
+                        ),
                       }))
                     }
                     className="w-full px-2 py-1.5 rounded border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"

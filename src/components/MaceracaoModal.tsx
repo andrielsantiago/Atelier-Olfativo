@@ -20,6 +20,7 @@ import {
   listarFrascosInsumos,
   parseDecimalInput,
   parseQuantidadeInsumo,
+  sanitizeDecimalInput,
 } from '../lib/costEngine';
 import { saveMaceracao } from '../lib/atelierFirestore';
 import {
@@ -49,11 +50,23 @@ interface MaceracaoModalProps {
   onOpenCustos?: () => void;
 }
 
-const DEFAULT_CUSTOM_INGREDIENTS: IngredienteCustom[] = [
-  { nome: 'Álcool 96 GL', pct: 92 },
-  { nome: 'Água Deionizada', pct: 4 },
-  { nome: 'Propanediol (Propilenoglicol)', pct: 4 },
+interface IngredienteCustomDraft {
+  nome: string;
+  pctText: string;
+}
+
+const DEFAULT_CUSTOM_INGREDIENTS: IngredienteCustomDraft[] = [
+  { nome: 'Álcool 96 GL', pctText: '92' },
+  { nome: 'Água Deionizada', pctText: '4' },
+  { nome: 'Propanediol (Propilenoglicol)', pctText: '4' },
 ];
+
+function toCustomDrafts(items: IngredienteCustom[]): IngredienteCustomDraft[] {
+  return items.map((it) => ({
+    nome: it.nome || '',
+    pctText: it.pct > 0 ? String(it.pct) : '',
+  }));
+}
 
 const FIELD_LABELS: Record<string, string> = {
   numeroLote: 'Nº do Lote',
@@ -115,7 +128,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   const [essenciaInsumoKey, setEssenciaInsumoKey] = useState('');
   const [essenciaNome, setEssenciaNome] = useState('');
   const [essenciaValorTotal, setEssenciaValorTotal] = useState(0);
-  const [essenciaQtdTotal, setEssenciaQtdTotal] = useState(0);
+  const [essenciaQtdTotalInput, setEssenciaQtdTotalInput] = useState('');
   const [casaEssencia, setCasaEssencia] = useState('');
 
   const [concentracao, setConcentracao] = useState('');
@@ -124,7 +137,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
   const [baseId, setBaseId] = useState('clean-nickson');
   const [baseExpanded, setBaseExpanded] = useState(false);
-  const [ingredientesCustom, setIngredientesCustom] = useState<IngredienteCustom[]>(
+  const [ingredientesDraft, setIngredientesDraft] = useState<IngredienteCustomDraft[]>(
     DEFAULT_CUSTOM_INGREDIENTS
   );
 
@@ -175,6 +188,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   const frascosDisponiveis = useMemo(
     () => listarFrascosInsumos(indice),
     [indice]
+  );
+
+  const essenciaQtdTotal = useMemo(
+    () => parseDecimalInput(essenciaQtdTotalInput),
+    [essenciaQtdTotalInput]
   );
 
   // Automatic calculation for manual essence mode
@@ -242,10 +260,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setEssenciaInsumoKey(insumoAindaExiste ? editingRecord.essenciaInsumoKey : '');
       setEssenciaNome(editingRecord.essenciaNome || '');
       if (modo === 'manual' && editingRecord.essenciaCustoMl > 0) {
-        setEssenciaQtdTotal(100);
+        setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((editingRecord.essenciaCustoMl * 100).toFixed(2)));
       } else {
-        setEssenciaQtdTotal(0);
+        setEssenciaQtdTotalInput('');
         setEssenciaValorTotal(0);
       }
       setCasaEssencia(editingRecord.casaEssencia || '');
@@ -256,9 +274,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           (editingRecord.essenciaLoteMl > 0 ? String(editingRecord.essenciaLoteMl) : '100')
       );
       setBaseId(editingRecord.baseId || 'clean-nickson');
-      setIngredientesCustom(
+      setIngredientesDraft(
         editingRecord.ingredientesCustom && editingRecord.ingredientesCustom.length > 0
-          ? editingRecord.ingredientesCustom
+          ? toCustomDrafts(editingRecord.ingredientesCustom)
           : DEFAULT_CUSTOM_INGREDIENTS
       );
       setTamanhosCatalogo(
@@ -304,10 +322,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setEssenciaInsumoKey(duplicateSource.essenciaInsumoKey || '');
       setEssenciaNome(duplicateSource.essenciaNome || '');
       if (modo === 'manual' && duplicateSource.essenciaCustoMl > 0) {
-        setEssenciaQtdTotal(100);
+        setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((duplicateSource.essenciaCustoMl * 100).toFixed(2)));
       } else {
-        setEssenciaQtdTotal(0);
+        setEssenciaQtdTotalInput('');
         setEssenciaValorTotal(0);
       }
       setCasaEssencia(duplicateSource.casaEssencia || '');
@@ -315,9 +333,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setModoCalculoLote(duplicateSource.modoCalculoLote || 'essencia');
       setVolumeLote(duplicateSource.volumeLote || '100');
       setBaseId(duplicateSource.baseId || 'clean-nickson');
-      setIngredientesCustom(
+      setIngredientesDraft(
         duplicateSource.ingredientesCustom?.length
-          ? duplicateSource.ingredientesCustom
+          ? toCustomDrafts(duplicateSource.ingredientesCustom)
           : DEFAULT_CUSTOM_INGREDIENTS
       );
       setTamanhosCatalogo(
@@ -360,12 +378,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setEssenciaInsumoKey(simulatorSeed.essenciaInsumoKey || '');
       setEssenciaNome(simulatorSeed.essenciaNome || '');
       if (modo === 'manual' && (simulatorSeed.essenciaCustoMl || 0) > 0) {
-        setEssenciaQtdTotal(100);
+        setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(
           Number(((simulatorSeed.essenciaCustoMl || 0) * 100).toFixed(2))
         );
       } else {
-        setEssenciaQtdTotal(0);
+        setEssenciaQtdTotalInput('');
         setEssenciaValorTotal(0);
       }
       setCasaEssencia('');
@@ -373,7 +391,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setModoCalculoLote('essencia');
       setVolumeLote(simulatorSeed.volumeLote || '100');
       setBaseId(simulatorSeed.baseId || 'clean-nickson');
-      setIngredientesCustom(DEFAULT_CUSTOM_INGREDIENTS);
+      setIngredientesDraft(DEFAULT_CUSTOM_INGREDIENTS);
       setTamanhosCatalogo(
         temAlgumFrascoCadastrado ? simulatorSeed.tamanhosCatalogo || [] : []
       );
@@ -413,13 +431,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setEssenciaInsumoKey('');
     setEssenciaNome('');
     setEssenciaValorTotal(0);
-    setEssenciaQtdTotal(0);
+    setEssenciaQtdTotalInput('');
     setCasaEssencia('');
     setConcentracao('');
     setModoCalculoLote('essencia');
     setVolumeLote('100');
     setBaseId('clean-nickson');
-    setIngredientesCustom(DEFAULT_CUSTOM_INGREDIENTS);
+    setIngredientesDraft(DEFAULT_CUSTOM_INGREDIENTS);
     const defaultTams: TamanhoML[] = [];
     if (temAlgumFrascoCadastrado) {
       if (disponivelPorTam.padrao30) defaultTams.push(30);
@@ -460,6 +478,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     if (vals.length === 0) return 0;
     return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
   }, [notaSimilaridade, notaProjecao, notaFixacao]);
+
+  const ingredientesCustom = useMemo<IngredienteCustom[]>(
+    () =>
+      ingredientesDraft.map((d) => ({
+        nome: d.nome,
+        pct: parseDecimalInput(d.pctText),
+      })),
+    [ingredientesDraft]
+  );
 
   const somaCustomPct = useMemo(
     () => ingredientesCustom.reduce((s, it) => s + Number(it.pct || 0), 0),
@@ -555,7 +582,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       const cleaned = limparNomeEssenciaSelect(found.nome);
       setEssenciaNome(cleaned);
       if (found.custoUnit > 0) {
-        setEssenciaQtdTotal(100);
+        setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((found.custoUnit * 100).toFixed(2)));
       }
       if (found.fornecedor && !casaEssencia.trim()) {
@@ -605,7 +632,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   };
 
   const handleAddIngCustom = () => {
-    setIngredientesCustom((prev) => [...prev, { nome: '', pct: 0 }]);
+    setIngredientesDraft((prev) => [...prev, { nome: '', pctText: '' }]);
   };
 
   const handleSubmit = async (e?: React.FormEvent) => {
@@ -1150,12 +1177,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       Qtd total (ml ou g) *
                     </label>
                     <input
-                      type="number"
-                      min={0}
-                      step="0.1"
-                      value={essenciaQtdTotal || ''}
+                      type="text"
+                      inputMode="decimal"
+                      value={essenciaQtdTotalInput}
                       onChange={(e) => {
-                        setEssenciaQtdTotal(Math.max(0, Number(e.target.value || 0)));
+                        setEssenciaQtdTotalInput(sanitizeDecimalInput(e.target.value));
                         clearFieldError('essenciaQtdTotal');
                       }}
                       placeholder="Ex.: 100"
@@ -1284,9 +1310,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   ))}
                   <input
                     type="text"
+                    inputMode="decimal"
                     value={concentracao}
                     onChange={(e) => {
-                      setConcentracao(e.target.value);
+                      setConcentracao(sanitizeDecimalInput(e.target.value));
                       clearFieldError('concentracao');
                     }}
                     placeholder="%"
@@ -1497,14 +1524,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                           Soma: {somaCustomPct.toFixed(1)}%
                         </span>
                       </div>
-                      {ingredientesCustom.map((ing, idx) => (
+                      {ingredientesDraft.map((ing, idx) => (
                         <div key={idx} className="flex items-center gap-2">
                           <input
                             type="text"
                             value={ing.nome}
                             onChange={(e) => {
                               clearFieldError('basePropria');
-                              setIngredientesCustom((prev) =>
+                              setIngredientesDraft((prev) =>
                                 prev.map((row, i) =>
                                   i === idx ? { ...row, nome: e.target.value } : row
                                 )
@@ -1515,16 +1542,16 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                           />
                           <div className="flex items-center gap-1">
                             <input
-                              type="number"
-                              step="0.1"
-                              min="0"
-                              max="100"
-                              value={ing.pct}
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="0"
+                              value={ing.pctText}
                               onChange={(e) => {
                                 clearFieldError('basePropria');
-                                setIngredientesCustom((prev) =>
+                                const clean = sanitizeDecimalInput(e.target.value);
+                                setIngredientesDraft((prev) =>
                                   prev.map((row, i) =>
-                                    i === idx ? { ...row, pct: Number(e.target.value || 0) } : row
+                                    i === idx ? { ...row, pctText: clean } : row
                                   )
                                 );
                               }}
@@ -1536,9 +1563,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             type="button"
                             onClick={() => {
                               clearFieldError('basePropria');
-                              setIngredientesCustom((prev) => prev.filter((_, i) => i !== idx));
+                              setIngredientesDraft((prev) => prev.filter((_, i) => i !== idx));
                             }}
-                            disabled={ingredientesCustom.length <= 1}
+                            disabled={ingredientesDraft.length <= 1}
                             className="p-1.5 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded disabled:opacity-30 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1680,14 +1707,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                           <div className="flex items-center gap-1.5 mb-2">
                             <span className="text-[11px] text-[#999999]">Qtd lote:</span>
                             <input
-                              type="number"
-                              min={0}
+                              type="text"
+                              inputMode="numeric"
+                              placeholder="0"
                               disabled={!enabled}
-                              value={frascosLote[key]}
+                              value={frascosLote[key] === 0 ? '' : String(frascosLote[key])}
                               onChange={(e) =>
                                 setFrascosLote((prev) => ({
                                   ...prev,
-                                  [key]: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
+                                  [key]: Math.max(
+                                    0,
+                                    parseInt(e.target.value.replace(/\D/g, '') || '0', 10) || 0
+                                  ),
                                 }))
                               }
                               className="w-16 px-2 py-1 rounded border border-[#3a3a3a] font-mono text-xs bg-[#0b0b0b] text-white disabled:opacity-50"

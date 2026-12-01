@@ -364,6 +364,23 @@ export function parseCurrencyInput(raw: string): number {
   return Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
+export function sanitizeDecimalInput(raw: string): string {
+  const cleaned = String(raw || '').replace(/[^\d.,]/g, '');
+  let hasSep = false;
+  let out = '';
+  for (const ch of cleaned) {
+    if (ch === ',' || ch === '.') {
+      if (!hasSep) {
+        out += ch;
+        hasSep = true;
+      }
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function parseDecimalInput(raw: string): number {
   const num = parseFloat(String(raw || '').replace(',', '.'));
   return Number.isFinite(num) && num >= 0 ? num : 0;
