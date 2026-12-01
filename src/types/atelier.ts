@@ -1,0 +1,288 @@
+export type InsumoCategoriaId =
+  | 'essencia'
+  | 'base'
+  | 'frasco'
+  | 'embalagem'
+  | 'equipamento'
+  | 'outros'
+  | 'frete';
+
+export interface InsumoCompraItem {
+  nome: string;
+  categoria: InsumoCategoriaId;
+  quantidade: string;
+  valor: number;
+}
+
+export type FormaPagamento = 'pix' | 'cartao';
+export type CartaoModalidade = '' | 'avista' | 'parcelado';
+
+export interface InsumoCompra {
+  id: string;
+  fornecedor: string;
+  dataCompra: string; // YYYY-MM-DD or ISO
+  link: string;
+  itens: InsumoCompraItem[];
+  frete: number;
+  desconto: number;
+  subtotalItens: number;
+  valor: number;
+  formaPagamento: FormaPagamento;
+  cartaoBanco: string;
+  cartaoModalidade: CartaoModalidade;
+  parcelas: number;
+  nome: string;
+  categoria: InsumoCategoriaId;
+  quantidade: string;
+  obs: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IngredienteBaseConfig {
+  itemKey: string;
+  custoManualMl: number;
+  modo: 'auto' | 'manual';
+}
+
+export interface EmbalagemConfig {
+  itemKey: string;
+  custoManualUn: number;
+  modo: 'auto' | 'manual';
+}
+
+export interface EmbalagemExtraConfig {
+  ativo: boolean;
+  custoManualUn: number;
+  modo: 'auto' | 'manual';
+}
+
+export interface CostProductionConfig {
+  ratearFreteDesconto: boolean;
+  ingredientesBase: Record<string, IngredienteBaseConfig>;
+  embalagens: Record<string, EmbalagemConfig>;
+  embalagensExtras: Record<string, EmbalagemExtraConfig>;
+  updatedAt?: string;
+}
+
+export type TamanhoML = 30 | 50 | 100;
+
+export interface BaseMacDefinition {
+  id: string;
+  nome: string;
+  nomeFicha?: string;
+  detalhes: string;
+}
+
+export interface IngredienteCustom {
+  nome: string;
+  pct: number;
+}
+
+export interface DiarioMacEntry {
+  titulo: string;
+  texto: string;
+  data: string; // ISO
+}
+
+export type GeneroPerfume = 'feminino' | 'masculino' | 'compartilhado';
+export type ManipuladoPor = 'volume' | 'peso';
+export type TipoFornecedor = '' | 'site' | 'vendedor';
+export type ResultadoMac = '' | 'aprovado' | 'reprovado';
+
+export interface MaceracaoRecord {
+  id: string;
+  numeroLote: string;
+  nome: string;
+  insp: string;
+  genero: GeneroPerfume;
+  essenciaInsumoKey: string;
+  essenciaNome: string;
+  essenciaCustoMl: number;
+  essenciaModoCusto: 'auto' | 'manual';
+  casaEssencia: string;
+  concentracao: string;
+  volumeLote: string;
+  essenciaLoteMl: number;
+  modoCalculoLote: 'essencia' | 'lote';
+  manipulado: ManipuladoPor;
+  tipoOnde: TipoFornecedor;
+  linkSite: string;
+  nomeVendedor: string;
+  whatsappVendedor: string;
+  baseId: string;
+  baseNome: string;
+  baseDetalhes: string;
+  ingredientesCustom: IngredienteCustom[] | null;
+  tamanhosCatalogo: TamanhoML[];
+  frascosCustom: Record<'30' | '50' | '100', string>;
+  frascosLote: Record<'30' | '50' | '100', number>;
+  absorverSobraCusto: boolean;
+  dataInicio: string; // YYYY-MM-DD or ISO
+  diasTotais: number;
+  notasOlfativas: string[];
+  resultado: ResultadoMac;
+  notaSimilaridade: number;
+  notaProjecao: number;
+  notaFixacao: number;
+  notaMedia: number;
+  feedback: string;
+  diario: DiarioMacEntry[];
+  arquivadoHistorico: boolean;
+  arquivadoEm: string | null;
+  diasMaceradosFinal: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ParsedQuantidade {
+  qtdBase: number;
+  tipo: 'volume' | 'peso' | 'unidade';
+  unidade: 'ml' | 'g' | 'un';
+  aproxPeso: boolean;
+}
+
+export interface IndexedInsumoItem {
+  itemKey: string;
+  nome: string;
+  categoria: InsumoCategoriaId;
+  quantidade: string;
+  valorItem: number;
+  custoEfetivo: number;
+  tipo: 'volume' | 'peso' | 'unidade';
+  unidade: 'ml' | 'g' | 'un';
+  aproxPeso: boolean;
+  custoUnit: number;
+  fornecedor: string;
+  dataStr: string;
+}
+
+export interface IndexedInsumoResult {
+  mapa: Map<string, IndexedInsumoItem>;
+  lista: IndexedInsumoItem[];
+}
+
+export interface EssenciaInsumoOption {
+  itemKey: string;
+  nome: string;
+  categoria: InsumoCategoriaId;
+  quantidade: string;
+  valorItem: number;
+  custoEfetivo: number;
+  temMedida: boolean;
+  custoUnit: number;
+  fornecedor: string;
+  dataStr: string;
+}
+
+export interface EmbalagemExtraInfo {
+  itemKey: string;
+  nome: string;
+  categoria: InsumoCategoriaId;
+  quantidade: string;
+  custoEfetivo: number;
+  temMedida: boolean;
+  custoUnit: number;
+  fornecedor: string;
+  dataStr: string;
+}
+
+export interface BaseCostLineDetail {
+  nome: string;
+  pct: number;
+  slug: string;
+  custoIngMl: number;
+  contribMl: number;
+  contrib100ml: number;
+  origem: 'vinculado' | 'auto' | 'manual' | 'manual-fallback' | 'sem-custo';
+}
+
+export interface BaseCostCalculation {
+  baseId: string;
+  baseNome: string;
+  custoPorMl: number;
+  custoPor100ml: number;
+  custoPorLitro: number;
+  detalhesLinhas: BaseCostLineDetail[];
+  faltando: number;
+}
+
+export interface ResolvedEmbalagemResult {
+  custoUn: number;
+  origem: 'custom-lote' | 'vinculado' | 'auto' | 'manual' | 'manual-fallback' | 'sem-custo';
+  itemInfo: IndexedInsumoItem | null;
+  reg: EmbalagemConfig;
+}
+
+export interface ResolvedEmbalagemExtraResult {
+  itemKey: string;
+  nome: string;
+  ativo: boolean;
+  custoUn: number;
+  origem: 'auto' | 'manual' | 'manual-fallback' | 'sem-custo';
+  itemInfo: EmbalagemExtraInfo;
+  reg: EmbalagemExtraConfig;
+}
+
+export interface TamanhoCostBreakdown {
+  tam: TamanhoML;
+  volEss: number;
+  volBase: number;
+  custoEss: number;
+  custoBase: number;
+  custoRateioSobra: number;
+  custoLiquido: number;
+  custoFrasco: number;
+  custoCaixa: number;
+  custoEtiqueta: number;
+  custoSacola: number;
+  custoExtras: number;
+  extras: Array<{ itemKey: string; nome: string; custoUn: number }>;
+  custoEmbalagem: number;
+  total: number;
+}
+
+export interface PerfumeCatalogCostResult {
+  concPct: number;
+  essenciaMl: number;
+  baseInfo: BaseCostCalculation;
+  emb: Record<'frasco30' | 'frasco50' | 'frasco100' | 'caixa' | 'etiqueta' | 'sacola', ResolvedEmbalagemResult>;
+  tamanhos: Record<TamanhoML, TamanhoCostBreakdown>;
+  custoLote: {
+    volumeMl: number;
+    volEssLote: number;
+    volBaseLote: number;
+    custoEssLote: number;
+    custoBaseLote: number;
+    totalLiquido: number;
+  } | null;
+  volumeEnvasado: number;
+  sobraMl: number;
+  custoSobra: number;
+  sobraRateadaAtiva: boolean;
+  faltas: string[];
+}
+
+export interface MaceracaoDaysCalc {
+  decorridos: number;
+  restantes: number;
+  excedidos: number;
+  pronto: boolean;
+  noDiaMeta: boolean;
+  passouMeta: boolean;
+  pct: number;
+}
+
+export interface SimulatorSeedPayload {
+  baseId: string;
+  concentracao: string;
+  volumeLote: string;
+  essenciaInsumoKey?: string;
+  essenciaNome?: string;
+  essenciaCustoMl?: number;
+  essenciaModoCusto?: 'auto' | 'manual';
+  tamanhosCatalogo: TamanhoML[];
+  frascosCustom: Record<'30' | '50' | '100', string>;
+  frascosLote: Record<'30' | '50' | '100', number>;
+  absorverSobraCusto: boolean;
+}

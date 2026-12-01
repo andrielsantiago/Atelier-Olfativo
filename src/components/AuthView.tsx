@@ -46,9 +46,9 @@ export const AuthView: React.FC = () => {
             Gestão de Perfumaria Artesanal
           </h1>
           <p className="text-sm lg:text-base text-[#5C4332] mt-4 max-w-md leading-relaxed">
-            Plataforma de precisão matemática para perfumistas independentes:
-            controle insumos, desenvolva bases e fórmulas exclusivas e apure o
-            custo real de cada mililitro produzido.
+            Bancada de controle para perfumistas independentes: acompanhe lotes
+            em maceração, registre compras de insumos com custo unitário real e
+            simule custos por frasco e lote.
           </p>
         </div>
 
@@ -72,11 +72,11 @@ export const AuthView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6E5A49]">
-          <span>Cálculo proporcional</span>
+          <span>Maceração e diário de lotes</span>
           <span aria-hidden="true">·</span>
-          <span>Bases predefinidas e personalizadas</span>
+          <span>Insumos e custo de bases</span>
           <span aria-hidden="true">·</span>
-          <span>Sincronização em nuvem (Firebase)</span>
+          <span>Simulador de custos</span>
         </div>
       </div>
 
@@ -91,9 +91,9 @@ export const AuthView: React.FC = () => {
               Acesse sua bancada
             </h2>
             <p className="text-sm text-[#6E5A49] mt-2 leading-relaxed">
-              Entre com sua conta Google para manter seus insumos, fórmulas,
-              bases personalizadas e histórico de custos sincronizados em nuvem
-              com privacidade individual.
+              Entre com sua conta Google para manter suas macerações, compras de
+              insumos, custos de bases e simulações sincronizados com privacidade
+              individual.
             </p>
           </div>
 
@@ -124,8 +124,8 @@ export const AuthView: React.FC = () => {
           <div className="p-4 rounded-xl border border-[#E4D8C5] bg-[#F2ECE1]/60 flex items-start gap-3">
             <ShieldCheck className="w-4 h-4 text-[#5C4332] shrink-0 mt-0.5" />
             <p className="text-xs text-[#5C4332] leading-relaxed">
-              Cada perfumista possui um espaço isolado no Cloud Firestore
-              protegido por regras de acesso por usuário autenticado.
+              Cada conta Google possui um ambiente isolado na nuvem para seus
+              lotes, compras e simulações.
             </p>
           </div>
         </div>

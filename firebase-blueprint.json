@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Perfil e preferências do perfumista no atelier.",
+      "description": "Perfil e configurações básicas do perfumista autenticado.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -24,257 +24,188 @@
       },
       "required": ["uid", "email", "updatedAt"]
     },
-    "Supplier": {
-      "title": "Supplier",
-      "description": "Fornecedor de matérias-primas ou embalagens.",
+    "InsumoCompra": {
+      "title": "InsumoCompra",
+      "description": "Registro de compra ou gasto com insumos (suporta múltiplos itens, frete, desconto e pagamento).",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "contact": { "type": "string", "maxLength": 140 },
-        "website": { "type": "string", "maxLength": 240 },
-        "notes": { "type": "string", "maxLength": 800 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerId", "name", "contact", "website", "notes", "createdAt", "updatedAt"]
-    },
-    "Insumo": {
-      "title": "Insumo",
-      "description": "Matéria-prima ou embalagem cadastrada na biblioteca do perfumista.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "supplierId": { "type": "string", "maxLength": 128 },
-        "supplierName": { "type": "string", "maxLength": 140 },
-        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "category": { "type": "string", "enum": ["Matéria-prima", "Embalagem"] },
-        "subcategory": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "purchasedQty": { "type": "number" },
-        "purchaseUnit": { "type": "string", "enum": ["ml", "L", "g", "kg", "un"] },
-        "purchasePrice": { "type": "number" },
-        "freight": { "type": "number" },
-        "totalCost": { "type": "number" },
-        "unitCost": { "type": "number" },
-        "purchaseDate": { "type": "string", "minLength": 4, "maxLength": 30 },
-        "density": { "type": "number" },
-        "concentration": { "type": "number" },
-        "stockEnabled": { "type": "boolean" },
-        "stockQty": { "type": "number" },
-        "stockUsed": { "type": "number" },
-        "stockMinAlert": { "type": "number" },
-        "notes": { "type": "string", "maxLength": 1000 },
-        "priceUpdatedAt": { "type": "string", "format": "date-time" },
+        "fornecedor": { "type": "string", "maxLength": 120 },
+        "dataCompra": { "type": "string", "format": "date-time" },
+        "link": { "type": "string", "maxLength": 400 },
+        "itens": { "type": "array" },
+        "frete": { "type": "number" },
+        "desconto": { "type": "number" },
+        "subtotalItens": { "type": "number" },
+        "valor": { "type": "number" },
+        "formaPagamento": { "type": "string", "enum": ["pix", "cartao"] },
+        "cartaoBanco": { "type": "string", "maxLength": 60 },
+        "cartaoModalidade": { "type": "string", "enum": ["", "avista", "parcelado"] },
+        "parcelas": { "type": "integer" },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "categoria": {
+          "type": "string",
+          "enum": ["essencia", "base", "frasco", "embalagem", "equipamento", "outros", "frete"]
+        },
+        "quantidade": { "type": "string", "maxLength": 60 },
+        "obs": { "type": "string", "maxLength": 600 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "ownerId",
-        "name",
-        "category",
-        "subcategory",
-        "purchasedQty",
-        "purchaseUnit",
-        "purchasePrice",
-        "freight",
-        "totalCost",
-        "unitCost",
-        "purchaseDate",
-        "stockEnabled",
-        "stockQty",
-        "stockUsed",
-        "stockMinAlert",
-        "notes",
-        "priceUpdatedAt",
+        "fornecedor",
+        "dataCompra",
+        "link",
+        "itens",
+        "frete",
+        "desconto",
+        "subtotalItens",
+        "valor",
+        "formaPagamento",
+        "cartaoBanco",
+        "cartaoModalidade",
+        "parcelas",
+        "nome",
+        "categoria",
+        "quantidade",
+        "obs",
         "createdAt",
         "updatedAt"
       ]
     },
-    "InsumoPriceHistory": {
-      "title": "InsumoPriceHistory",
-      "description": "Registro histórico de compra e atualização de preço de um insumo.",
+    "CostProductionConfig": {
+      "title": "CostProductionConfig",
+      "description": "Configuração de rateio e vínculos de custos de bases e embalagens do usuário.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "insumoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "supplierName": { "type": "string", "maxLength": 140 },
-        "purchasedQty": { "type": "number" },
-        "purchaseUnit": { "type": "string", "enum": ["ml", "L", "g", "kg", "un"] },
-        "purchasePrice": { "type": "number" },
-        "freight": { "type": "number" },
-        "totalCost": { "type": "number" },
-        "unitCost": { "type": "number" },
-        "purchaseDate": { "type": "string", "minLength": 4, "maxLength": 30 },
-        "notes": { "type": "string", "maxLength": 500 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "ratearFreteDesconto": { "type": "boolean" },
+        "ingredientesBase": { "type": "object" },
+        "embalagens": { "type": "object" },
+        "embalagensExtras": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "ownerId",
-        "insumoId",
-        "supplierName",
-        "purchasedQty",
-        "purchaseUnit",
-        "purchasePrice",
-        "freight",
-        "totalCost",
-        "unitCost",
-        "purchaseDate",
-        "notes",
-        "createdAt"
+        "ratearFreteDesconto",
+        "ingredientesBase",
+        "embalagens",
+        "embalagensExtras",
+        "updatedAt"
       ]
     },
-    "StockMovement": {
-      "title": "StockMovement",
-      "description": "Movimentação de entrada, saída, ajuste ou produção no estoque.",
+    "MaceracaoRecord": {
+      "title": "MaceracaoRecord",
+      "description": "Lote de perfume em maceração ou concluído no histórico, com fórmula, envase e diário.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "insumoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "insumoName": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "type": { "type": "string", "enum": ["entrada", "saida", "ajuste", "producao"] },
-        "quantity": { "type": "number" },
-        "unit": { "type": "string", "enum": ["ml", "L", "g", "kg", "un"] },
-        "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerId", "insumoId", "insumoName", "type", "quantity", "unit", "reason", "createdAt"]
-    },
-    "CustomBase": {
-      "title": "CustomBase",
-      "description": "Base personalizada ou comprada pronta salva para reutilização.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "baseType": { "type": "string", "enum": ["predefined_override", "custom", "purchased_ready"] },
-        "propChoice": { "type": "string", "maxLength": 40 },
-        "batchQty": { "type": "number" },
-        "batchUnit": { "type": "string", "enum": ["ml", "g"] },
-        "purchasePrice": { "type": "number" },
-        "freight": { "type": "number" },
-        "ingredients": { "type": "array" },
-        "notes": { "type": "string", "maxLength": 800 },
+        "numeroLote": { "type": "string", "maxLength": 30 },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "insp": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "genero": { "type": "string", "enum": ["feminino", "masculino", "compartilhado"] },
+        "essenciaInsumoKey": { "type": "string", "maxLength": 160 },
+        "essenciaNome": { "type": "string", "maxLength": 160 },
+        "essenciaCustoMl": { "type": "number" },
+        "essenciaModoCusto": { "type": "string", "enum": ["auto", "manual"] },
+        "casaEssencia": { "type": "string", "maxLength": 120 },
+        "concentracao": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "volumeLote": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "essenciaLoteMl": { "type": "number" },
+        "modoCalculoLote": { "type": "string", "enum": ["essencia", "lote"] },
+        "manipulado": { "type": "string", "enum": ["volume", "peso"] },
+        "tipoOnde": { "type": "string", "enum": ["", "site", "vendedor"] },
+        "linkSite": { "type": "string", "maxLength": 320 },
+        "nomeVendedor": { "type": "string", "maxLength": 120 },
+        "whatsappVendedor": { "type": "string", "maxLength": 20 },
+        "baseId": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "baseNome": { "type": "string", "maxLength": 120 },
+        "baseDetalhes": { "type": "string", "maxLength": 600 },
+        "ingredientesCustom": { "type": "array" },
+        "tamanhosCatalogo": { "type": "array" },
+        "frascosCustom": { "type": "object" },
+        "frascosLote": { "type": "object" },
+        "absorverSobraCusto": { "type": "boolean" },
+        "dataInicio": { "type": "string", "format": "date-time" },
+        "diasTotais": { "type": "integer" },
+        "notasOlfativas": { "type": "array" },
+        "resultado": { "type": "string", "enum": ["", "aprovado", "reprovado"] },
+        "notaSimilaridade": { "type": "integer" },
+        "notaProjecao": { "type": "integer" },
+        "notaFixacao": { "type": "integer" },
+        "notaMedia": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 2000 },
+        "diario": { "type": "array" },
+        "arquivadoHistorico": { "type": "boolean" },
+        "arquivadoEm": { "type": "string", "format": "date-time" },
+        "diasMaceradosFinal": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "ownerId",
-        "name",
-        "baseType",
-        "batchQty",
-        "batchUnit",
-        "purchasePrice",
-        "freight",
-        "ingredients",
-        "notes",
+        "numeroLote",
+        "nome",
+        "insp",
+        "genero",
+        "essenciaInsumoKey",
+        "essenciaNome",
+        "essenciaCustoMl",
+        "essenciaModoCusto",
+        "casaEssencia",
+        "concentracao",
+        "volumeLote",
+        "essenciaLoteMl",
+        "modoCalculoLote",
+        "manipulado",
+        "tipoOnde",
+        "linkSite",
+        "nomeVendedor",
+        "whatsappVendedor",
+        "baseId",
+        "baseNome",
+        "baseDetalhes",
+        "tamanhosCatalogo",
+        "frascosCustom",
+        "frascosLote",
+        "absorverSobraCusto",
+        "dataInicio",
+        "diasTotais",
+        "notasOlfativas",
+        "resultado",
+        "notaSimilaridade",
+        "notaProjecao",
+        "notaFixacao",
+        "notaMedia",
+        "feedback",
+        "diario",
+        "arquivadoHistorico",
         "createdAt",
         "updatedAt"
-      ]
-    },
-    "Formula": {
-      "title": "Formula",
-      "description": "Fórmula olfativa salva (rascunho ou finalizada) com versionamento.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "brandName": { "type": "string", "maxLength": 140 },
-        "perfumeName": { "type": "string", "maxLength": 160 },
-        "inspiredBy": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "version": { "type": "integer" },
-        "status": { "type": "string", "enum": ["rascunho", "finalizada"] },
-        "targetVolumeMl": { "type": "number" },
-        "unitCost": { "type": "number" },
-        "data": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "ownerId",
-        "brandName",
-        "perfumeName",
-        "inspiredBy",
-        "version",
-        "status",
-        "targetVolumeMl",
-        "unitCost",
-        "data",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "Calculation": {
-      "title": "Calculation",
-      "description": "Snapshot histórico imutável de um cálculo de perfume.",
-      "type": "object",
-      "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "formulaId": { "type": "string", "maxLength": 128 },
-        "brandName": { "type": "string", "maxLength": 140 },
-        "perfumeName": { "type": "string", "maxLength": 160 },
-        "inspiredBy": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "formulaVersion": { "type": "integer" },
-        "sizeMl": { "type": "number" },
-        "liquidCost": { "type": "number" },
-        "packagingCost": { "type": "number" },
-        "unitCost": { "type": "number" },
-        "stockDeducted": { "type": "boolean" },
-        "result": { "type": "object" },
-        "draftSnapshot": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "ownerId",
-        "brandName",
-        "perfumeName",
-        "inspiredBy",
-        "formulaVersion",
-        "sizeMl",
-        "liquidCost",
-        "packagingCost",
-        "unitCost",
-        "stockDeducted",
-        "result",
-        "draftSnapshot",
-        "createdAt"
       ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Configurações públicas do perfil do usuário."
+      "description": "Perfil básico do perfumista autenticado."
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
-      "description": "Dados pessoais (e-mail) isolados do usuário."
+      "description": "E-mail privado (PII) isolado do usuário."
     },
-    "/users/{userId}/suppliers/{supplierId}": {
-      "schema": { "$ref": "#/entities/Supplier" },
-      "description": "Fornecedores cadastrados pelo usuário."
+    "/users/{userId}/insumoCompras/{compraId}": {
+      "schema": { "$ref": "#/entities/InsumoCompra" },
+      "description": "Compras e gastos com insumos do usuário."
     },
-    "/users/{userId}/insumos/{insumoId}": {
-      "schema": { "$ref": "#/entities/Insumo" },
-      "description": "Biblioteca central de insumos do usuário."
+    "/users/{userId}/costConfig/{configId}": {
+      "schema": { "$ref": "#/entities/CostProductionConfig" },
+      "description": "Configuração de cálculo de custos de bases e embalagens do usuário."
     },
-    "/users/{userId}/insumos/{insumoId}/priceHistory/{historyId}": {
-      "schema": { "$ref": "#/entities/InsumoPriceHistory" },
-      "description": "Histórico de compras e atualizações de preço do insumo."
-    },
-    "/users/{userId}/stockMovements/{movementId}": {
-      "schema": { "$ref": "#/entities/StockMovement" },
-      "description": "Histórico de movimentações de estoque do usuário."
-    },
-    "/users/{userId}/customBases/{baseId}": {
-      "schema": { "$ref": "#/entities/CustomBase" },
-      "description": "Bases personalizadas e compradas salvas pelo usuário."
-    },
-    "/users/{userId}/formulas/{formulaId}": {
-      "schema": { "$ref": "#/entities/Formula" },
-      "description": "Fórmulas olfativas salvas pelo usuário."
-    },
-    "/users/{userId}/calculations/{calculationId}": {
-      "schema": { "$ref": "#/entities/Calculation" },
-      "description": "Histórico imutável de cálculos de custo do usuário."
+    "/users/{userId}/maceracoes/{macId}": {
+      "schema": { "$ref": "#/entities/MaceracaoRecord" },
+      "description": "Lotes em maceração e histórico de macerações do usuário."
     }
   }
 }

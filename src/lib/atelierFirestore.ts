@@ -1,0 +1,728 @@
+import { User } from 'firebase/auth';
+import {
+  FieldValue,
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { OperationType, db, handleFirestoreError } from './firebase';
+import {
+  criarConfigCustosPadrao,
+  garantirConfigCustos,
+  toInputDateUTC,
+} from './costEngine';
+import {
+  CostProductionConfig,
+  DiarioMacEntry,
+  InsumoCategoriaId,
+  InsumoCompra,
+  MaceracaoRecord,
+  TamanhoML,
+} from '../types/atelier';
+
+export interface AppUserProfile {
+  uid: string;
+  name: string;
+  email: string;
+  stockModuleEnabled: boolean;
+}
+
+function toIsoString(val: unknown): string {
+  if (val instanceof Timestamp) {
+    return val.toDate().toISOString();
+  }
+  if (val instanceof Date) {
+    return val.toISOString();
+  }
+  if (typeof val === 'string') return val;
+  return new Date().toISOString();
+}
+
+function toOptionalIsoString(val: unknown): string | null {
+  if (!val) return null;
+  if (val instanceof Timestamp) return val.toDate().toISOString();
+  if (val instanceof Date) return val.toISOString();
+  if (typeof val === 'string') return val;
+  return null;
+}
+
+/**
+ * Strips `undefined` recursively from plain objects/arrays because Firestore rejects `undefined`.
+ * Preserves Firestore sentinels (`FieldValue` such as `serverTimestamp()`) and `Timestamp`/`Date` instances.
+ */
+export function stripUndefinedDeep<T>(value: T): T {
+  if (typeof value === 'number') {
+    return (Number.isFinite(value) ? value : 0) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !(value instanceof Timestamp) &&
+    !(value instanceof FieldValue) &&
+    !(value instanceof Date)
+  ) {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+      return value;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function generateDocId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+      : Math.random().toString(36).slice(2, 14);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+function clampNum(val: number, min: number, max: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+function clampInt(val: number, min: number, max: number): number {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
+  const userPath = `users/${user.uid}`;
+  const privatePath = `users/${user.uid}/private/info`;
+
+  try {
+    const userRef = doc(db, 'users', user.uid);
+    const snap = await getDoc(userRef);
+    const displayName = (
+      user.displayName ||
+      user.email?.split('@')[0] ||
+      'Perfumista'
+    ).slice(0, 120);
+    const email = (user.email || '').slice(0, 200);
+
+    let stockModuleEnabled = true;
+
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        uid: user.uid,
+        displayName,
+        stockModuleEnabled: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const data = snap.data();
+      stockModuleEnabled = Boolean(data.stockModuleEnabled);
+    }
+
+    const privRef = doc(db, 'users', user.uid, 'private', 'info');
+    const privSnap = await getDoc(privRef);
+    if (!privSnap.exists()) {
+      await setDoc(privRef, {
+        uid: user.uid,
+        email,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return {
+      uid: user.uid,
+      name: snap.exists()
+        ? String(snap.data().displayName || displayName)
+        : displayName,
+      email,
+      stockModuleEnabled,
+    };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${userPath} | ${privatePath}`
+    );
+  }
+}
+
+export function subscribeAtelierData(
+  uid: string,
+  callbacks: {
+    onCompras: (items: InsumoCompra[]) => void;
+    onCostConfig: (config: CostProductionConfig) => void;
+    onMaceracoes: (items: MaceracaoRecord[]) => void;
+    onError?: (err: Error) => void;
+  }
+): () => void {
+  const unsubs: Array<() => void> = [];
+
+  const comprasPath = `users/${uid}/insumoCompras`;
+  unsubs.push(
+    onSnapshot(
+      query(
+        collection(db, 'users', uid, 'insumoCompras'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        const list: InsumoCompra[] = snap.docs
+          .map((d) => {
+            const r = d.data();
+            const dataCompraIso = toIsoString(r.dataCompra);
+            const formaPagamento: InsumoCompra['formaPagamento'] =
+              r.formaPagamento === 'cartao' ? 'cartao' : 'pix';
+            const cartaoModalidade: InsumoCompra['cartaoModalidade'] =
+              r.cartaoModalidade === 'parcelado'
+                ? 'parcelado'
+                : r.cartaoModalidade === 'avista'
+                  ? 'avista'
+                  : '';
+            return {
+              id: d.id,
+              fornecedor: String(r.fornecedor || ''),
+              dataCompra: toInputDateUTC(dataCompraIso),
+              link: String(r.link || ''),
+              itens: Array.isArray(r.itens)
+                ? r.itens.map((it: Record<string, unknown>) => ({
+                    nome: String(it?.nome || 'Insumo'),
+                    categoria: (String(it?.categoria || 'outros') as InsumoCategoriaId),
+                    quantidade: String(it?.quantidade || ''),
+                    valor: Number(it?.valor || 0),
+                  }))
+                : [],
+              frete: Number(r.frete || 0),
+              desconto: Number(r.desconto || 0),
+              subtotalItens: Number(r.subtotalItens || 0),
+              valor: Number(r.valor || 0),
+              formaPagamento,
+              cartaoBanco: String(r.cartaoBanco || ''),
+              cartaoModalidade,
+              parcelas: Number(r.parcelas || 1),
+              nome: String(r.nome || ''),
+              categoria: (String(r.categoria || 'outros') as InsumoCategoriaId),
+              quantidade: String(r.quantidade || ''),
+              obs: String(r.obs || ''),
+              createdAt: toIsoString(r.createdAt),
+              updatedAt: toIsoString(r.updatedAt),
+            };
+          })
+          .sort((a, b) => {
+            const cmp = b.dataCompra.localeCompare(a.dataCompra);
+            return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
+          });
+        callbacks.onCompras(list);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, comprasPath);
+        } catch (wrapped) {
+          callbacks.onError?.(wrapped as Error);
+        }
+      }
+    )
+  );
+
+  const cfgPath = `users/${uid}/costConfig`;
+  unsubs.push(
+    onSnapshot(
+      query(
+        collection(db, 'users', uid, 'costConfig'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        const defaultDoc = snap.docs.find((d) => d.id === 'default') || snap.docs[0];
+        if (!defaultDoc) {
+          callbacks.onCostConfig(criarConfigCustosPadrao());
+          return;
+        }
+        const raw = defaultDoc.data();
+        callbacks.onCostConfig(
+          garantirConfigCustos({
+            ratearFreteDesconto: Boolean(raw.ratearFreteDesconto),
+            ingredientesBase: raw.ingredientesBase || {},
+            embalagens: raw.embalagens || {},
+            embalagensExtras: raw.embalagensExtras || {},
+            updatedAt: toIsoString(raw.updatedAt),
+          })
+        );
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, cfgPath);
+        } catch (wrapped) {
+          callbacks.onError?.(wrapped as Error);
+        }
+      }
+    )
+  );
+
+  const macPath = `users/${uid}/maceracoes`;
+  unsubs.push(
+    onSnapshot(
+      query(
+        collection(db, 'users', uid, 'maceracoes'),
+        where('ownerId', '==', uid)
+      ),
+      (snap) => {
+        const list: MaceracaoRecord[] = snap.docs
+          .map((d) => {
+            const r = d.data();
+            const rawTams: TamanhoML[] = Array.isArray(r.tamanhosCatalogo)
+              ? r.tamanhosCatalogo
+                  .map(Number)
+                  .filter((t): t is TamanhoML => t === 30 || t === 50 || t === 100)
+              : [];
+            const genero: MaceracaoRecord['genero'] =
+              r.genero === 'feminino' ||
+              r.genero === 'masculino' ||
+              r.genero === 'compartilhado'
+                ? r.genero
+                : 'compartilhado';
+            const essenciaModoCusto: MaceracaoRecord['essenciaModoCusto'] =
+              r.essenciaModoCusto === 'manual' ? 'manual' : 'auto';
+            const modoCalculoLote: MaceracaoRecord['modoCalculoLote'] =
+              r.modoCalculoLote === 'lote' ? 'lote' : 'essencia';
+            const manipulado: MaceracaoRecord['manipulado'] =
+              r.manipulado === 'peso' ? 'peso' : 'volume';
+            const tipoOnde: MaceracaoRecord['tipoOnde'] =
+              r.tipoOnde === 'site' || r.tipoOnde === 'vendedor'
+                ? r.tipoOnde
+                : '';
+            const resultado: MaceracaoRecord['resultado'] =
+              r.resultado === 'aprovado' || r.resultado === 'reprovado'
+                ? r.resultado
+                : '';
+            return {
+              id: d.id,
+              numeroLote: String(r.numeroLote || ''),
+              nome: String(r.nome || ''),
+              insp: String(r.insp || ''),
+              genero,
+              essenciaInsumoKey: String(r.essenciaInsumoKey || ''),
+              essenciaNome: String(r.essenciaNome || ''),
+              essenciaCustoMl: Number(r.essenciaCustoMl || 0),
+              essenciaModoCusto,
+              casaEssencia: String(r.casaEssencia || ''),
+              concentracao: String(r.concentracao || ''),
+              volumeLote: String(r.volumeLote || ''),
+              essenciaLoteMl: Number(r.essenciaLoteMl || 0),
+              modoCalculoLote,
+              manipulado,
+              tipoOnde,
+              linkSite: String(r.linkSite || ''),
+              nomeVendedor: String(r.nomeVendedor || ''),
+              whatsappVendedor: String(r.whatsappVendedor || ''),
+              baseId: String(r.baseId || ''),
+              baseNome: String(r.baseNome || ''),
+              baseDetalhes: String(r.baseDetalhes || ''),
+              ingredientesCustom: Array.isArray(r.ingredientesCustom)
+                ? r.ingredientesCustom.map((i: Record<string, unknown>) => ({
+                    nome: String(i?.nome || ''),
+                    pct: Number(i?.pct || 0),
+                  }))
+                : null,
+              tamanhosCatalogo: rawTams.length > 0 ? rawTams : ([50] as TamanhoML[]),
+              frascosCustom: {
+                '30': String(r.frascosCustom?.['30'] || ''),
+                '50': String(r.frascosCustom?.['50'] || ''),
+                '100': String(r.frascosCustom?.['100'] || ''),
+              },
+              frascosLote: {
+                '30': Number(r.frascosLote?.['30'] || 0),
+                '50': Number(r.frascosLote?.['50'] || 0),
+                '100': Number(r.frascosLote?.['100'] || 0),
+              },
+              absorverSobraCusto: Boolean(r.absorverSobraCusto),
+              dataInicio: toInputDateUTC(toIsoString(r.dataInicio)),
+              diasTotais: Number(r.diasTotais || 30),
+              notasOlfativas: Array.isArray(r.notasOlfativas)
+                ? r.notasOlfativas.map((n: unknown) => String(n))
+                : [],
+              resultado,
+              notaSimilaridade: Number(r.notaSimilaridade || 0),
+              notaProjecao: Number(r.notaProjecao || 0),
+              notaFixacao: Number(r.notaFixacao || 0),
+              notaMedia: Number(r.notaMedia || 0),
+              feedback: String(r.feedback || ''),
+              diario: Array.isArray(r.diario)
+                ? r.diario.map((entry: Record<string, unknown>) => ({
+                    titulo: String(entry?.titulo || ''),
+                    texto: String(entry?.texto || ''),
+                    data: toIsoString(entry?.data),
+                  }))
+                : [],
+              arquivadoHistorico: Boolean(r.arquivadoHistorico),
+              arquivadoEm: toOptionalIsoString(r.arquivadoEm),
+              diasMaceradosFinal:
+                r.diasMaceradosFinal !== null && r.diasMaceradosFinal !== undefined
+                  ? Number(r.diasMaceradosFinal)
+                  : null,
+              createdAt: toIsoString(r.createdAt),
+              updatedAt: toIsoString(r.updatedAt),
+            };
+          })
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        callbacks.onMaceracoes(list);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, macPath);
+        } catch (wrapped) {
+          callbacks.onError?.(wrapped as Error);
+        }
+      }
+    )
+  );
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
+}
+
+// --- Insumo Compras CRUD ---
+export type InsumoCompraInput = Omit<
+  InsumoCompra,
+  'id' | 'createdAt' | 'updatedAt'
+>;
+
+export async function saveInsumoCompra(
+  uid: string,
+  input: InsumoCompraInput,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || generateDocId('cmp');
+  const path = `users/${uid}/insumoCompras/${id}`;
+
+  const itens = input.itens.slice(0, 30).map((it) => ({
+    nome: String(it.nome || 'Insumo').trim().slice(0, 120),
+    categoria: it.categoria || 'outros',
+    quantidade: String(it.quantidade || '').trim().slice(0, 50),
+    valor: clampNum(it.valor, 0, 10000000),
+  }));
+
+  const subtotalItens = clampNum(
+    itens.reduce((s, i) => s + i.valor, 0),
+    0,
+    10000000
+  );
+  const frete = clampNum(input.frete, 0, 10000000);
+  const desconto = clampNum(input.desconto, 0, 10000000);
+  const total = clampNum(Math.max(0, subtotalItens + frete - desconto), 0, 20000000);
+  const summaryName = (
+    itens[0].nome + (itens.length > 1 ? ` (+${itens.length - 1})` : '')
+  ).slice(0, 160);
+
+  const dateObj = new Date(`${toInputDateUTC(input.dataCompra)}T12:00:00Z`);
+
+  const basePayload = stripUndefinedDeep({
+    fornecedor: input.fornecedor.trim().slice(0, 120),
+    dataCompra: Timestamp.fromDate(
+      isNaN(dateObj.getTime()) ? new Date() : dateObj
+    ),
+    link: input.link.trim().slice(0, 400),
+    itens,
+    frete,
+    desconto,
+    subtotalItens,
+    valor: total,
+    formaPagamento: input.formaPagamento === 'cartao' ? 'cartao' : 'pix',
+    cartaoBanco:
+      input.formaPagamento === 'cartao'
+        ? input.cartaoBanco.trim().slice(0, 60)
+        : '',
+    cartaoModalidade:
+      input.formaPagamento === 'cartao'
+        ? input.cartaoModalidade === 'parcelado'
+          ? 'parcelado'
+          : 'avista'
+        : '',
+    parcelas:
+      input.formaPagamento === 'cartao' && input.cartaoModalidade === 'parcelado'
+        ? clampInt(input.parcelas, 2, 24)
+        : 1,
+    nome: summaryName || 'Compra de Insumos',
+    categoria: itens[0]?.categoria || 'outros',
+    quantidade: (itens[0]?.quantidade || '').slice(0, 60),
+    obs: input.obs.trim().slice(0, 600),
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'users', uid, 'insumoCompras', existingId), basePayload);
+    } else {
+      await setDoc(doc(db, 'users', uid, 'insumoCompras', id), {
+        ownerId: uid,
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existingId ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function deleteInsumoCompra(
+  uid: string,
+  compraId: string
+): Promise<void> {
+  const path = `users/${uid}/insumoCompras/${compraId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'insumoCompras', compraId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Cost Production Config ---
+export async function saveCostConfig(
+  uid: string,
+  config: CostProductionConfig
+): Promise<void> {
+  const path = `users/${uid}/costConfig/default`;
+  const clean = garantirConfigCustos(config);
+
+  const payload = stripUndefinedDeep({
+    ownerId: uid,
+    ratearFreteDesconto: Boolean(clean.ratearFreteDesconto),
+    ingredientesBase: clean.ingredientesBase,
+    embalagens: clean.embalagens,
+    embalagensExtras: clean.embalagensExtras,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    const ref = doc(db, 'users', uid, 'costConfig', 'default');
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ratearFreteDesconto: payload.ratearFreteDesconto,
+        ingredientesBase: payload.ingredientesBase,
+        embalagens: payload.embalagens,
+        embalagensExtras: payload.embalagensExtras,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// --- Maceração CRUD ---
+export type MaceracaoInput = Omit<
+  MaceracaoRecord,
+  'id' | 'diario' | 'arquivadoHistorico' | 'arquivadoEm' | 'diasMaceradosFinal' | 'createdAt' | 'updatedAt'
+>;
+
+export async function saveMaceracao(
+  uid: string,
+  input: MaceracaoInput,
+  existingRecord?: MaceracaoRecord | null
+): Promise<string> {
+  const id = existingRecord?.id || generateDocId('mac');
+  const path = `users/${uid}/maceracoes/${id}`;
+
+  const dateObj = new Date(`${toInputDateUTC(input.dataInicio)}T00:00:00Z`);
+  const tamsClean = Array.from(
+    new Set(
+      (input.tamanhosCatalogo || [50])
+        .map((t) => clampInt(t, 30, 100))
+        .filter((t): t is TamanhoML => t === 30 || t === 50 || t === 100)
+    )
+  ).sort((a, b) => a - b);
+
+  const mutableFields = stripUndefinedDeep({
+    numeroLote: input.numeroLote.trim().slice(0, 30),
+    nome: input.nome.trim().slice(0, 120),
+    insp: input.insp.trim().slice(0, 120),
+    genero: input.genero,
+    essenciaInsumoKey: input.essenciaInsumoKey.trim().slice(0, 160),
+    essenciaNome: input.essenciaNome.trim().slice(0, 160),
+    essenciaCustoMl: clampNum(input.essenciaCustoMl, 0, 1000000),
+    essenciaModoCusto:
+      input.essenciaModoCusto === 'manual' ? 'manual' : 'auto',
+    casaEssencia: input.casaEssencia.trim().slice(0, 120),
+    concentracao: input.concentracao.trim().slice(0, 20),
+    volumeLote: input.volumeLote.trim().slice(0, 40),
+    essenciaLoteMl: clampNum(input.essenciaLoteMl, 0, 1000000),
+    modoCalculoLote: input.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
+    manipulado: input.manipulado === 'peso' ? 'peso' : 'volume',
+    tipoOnde: input.tipoOnde,
+    linkSite: input.tipoOnde === 'site' ? input.linkSite.trim().slice(0, 320) : '',
+    nomeVendedor:
+      input.tipoOnde === 'vendedor' ? input.nomeVendedor.trim().slice(0, 120) : '',
+    whatsappVendedor:
+      input.tipoOnde === 'vendedor'
+        ? input.whatsappVendedor.replace(/\D/g, '').slice(0, 20)
+        : '',
+    baseId: input.baseId.trim().slice(0, 60),
+    baseNome: input.baseNome.trim().slice(0, 120),
+    baseDetalhes: input.baseDetalhes.trim().slice(0, 600),
+    ingredientesCustom:
+      input.baseId === 'propria' && Array.isArray(input.ingredientesCustom)
+        ? input.ingredientesCustom.slice(0, 30).map((i) => ({
+            nome: String(i.nome || '').trim().slice(0, 60),
+            pct: clampNum(i.pct, 0, 100),
+          }))
+        : null,
+    tamanhosCatalogo: tamsClean.length > 0 ? tamsClean : [50],
+    frascosCustom: {
+      '30': String(input.frascosCustom?.['30'] || '').slice(0, 160),
+      '50': String(input.frascosCustom?.['50'] || '').slice(0, 160),
+      '100': String(input.frascosCustom?.['100'] || '').slice(0, 160),
+    },
+    frascosLote: {
+      '30': clampInt(input.frascosLote?.['30'] ?? 0, 0, 100000),
+      '50': clampInt(input.frascosLote?.['50'] ?? 0, 0, 100000),
+      '100': clampInt(input.frascosLote?.['100'] ?? 0, 0, 100000),
+    },
+    absorverSobraCusto: Boolean(input.absorverSobraCusto),
+    dataInicio: Timestamp.fromDate(
+      isNaN(dateObj.getTime()) ? new Date() : dateObj
+    ),
+    diasTotais: clampInt(input.diasTotais, 1, 3650),
+    notasOlfativas: (input.notasOlfativas || [])
+      .slice(0, 40)
+      .map((n) => String(n).trim().slice(0, 80))
+      .filter(Boolean),
+    resultado: input.resultado || '',
+    notaSimilaridade: clampInt(input.notaSimilaridade, 0, 10),
+    notaProjecao: clampInt(input.notaProjecao, 0, 10),
+    notaFixacao: clampInt(input.notaFixacao, 0, 10),
+    notaMedia: clampNum(input.notaMedia, 0, 10),
+    feedback: input.feedback.trim().slice(0, 2000),
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    if (existingRecord) {
+      await updateDoc(doc(db, 'users', uid, 'maceracoes', existingRecord.id), mutableFields);
+    } else {
+      await setDoc(doc(db, 'users', uid, 'maceracoes', id), {
+        ownerId: uid,
+        ...mutableFields,
+        diario: [],
+        arquivadoHistorico: false,
+        arquivadoEm: null,
+        diasMaceradosFinal: null,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existingRecord ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function updateMaceracaoDiario(
+  uid: string,
+  macId: string,
+  diario: DiarioMacEntry[]
+): Promise<void> {
+  const path = `users/${uid}/maceracoes/${macId}`;
+  const cleanDiario = diario.slice(0, 100).map((d) => ({
+    titulo: String(d.titulo || '').trim().slice(0, 100),
+    texto: String(d.texto || '').trim().slice(0, 600),
+    data: String(d.data || new Date().toISOString()).slice(0, 40),
+  }));
+  try {
+    await updateDoc(doc(db, 'users', uid, 'maceracoes', macId), {
+      diario: cleanDiario,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function concludeMaceracao(
+  uid: string,
+  macId: string,
+  diasMaceradosFinal: number
+): Promise<void> {
+  const path = `users/${uid}/maceracoes/${macId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'maceracoes', macId), {
+      arquivadoHistorico: true,
+      arquivadoEm: serverTimestamp(),
+      diasMaceradosFinal: clampInt(diasMaceradosFinal, 0, 36500),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reopenMaceracao(
+  uid: string,
+  macId: string
+): Promise<void> {
+  const path = `users/${uid}/maceracoes/${macId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'maceracoes', macId), {
+      arquivadoHistorico: false,
+      arquivadoEm: null,
+      diasMaceradosFinal: null,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteMaceracao(uid: string, macId: string): Promise<void> {
+  const path = `users/${uid}/maceracoes/${macId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'maceracoes', macId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function clearMaceracaoHistorico(
+  uid: string,
+  historicoIds: string[]
+): Promise<void> {
+  const path = `users/${uid}/maceracoes`;
+  try {
+    for (let i = 0; i < historicoIds.length; i += 450) {
+      const chunk = historicoIds.slice(i, i + 450);
+      const batch = writeBatch(db);
+      chunk.forEach((id) => {
+        batch.delete(doc(db, 'users', uid, 'maceracoes', id));
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

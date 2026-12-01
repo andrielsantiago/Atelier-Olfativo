@@ -35,12 +35,15 @@ service cloud.firestore {
       return (val is int || val is float) && val >= minVal && val <= maxVal;
     }
 
-    function isValidOptStr(data, field, maxLen) {
-      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    function isValidInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
     }
 
-    function isValidOptNum(data, field, minVal, maxVal) {
-      return !(field in data) || data[field] == null || isValidNum(data[field], minVal, maxVal);
+    function isValidStringList(arr, minSize, maxSize) {
+      return arr is list
+        && arr.size() >= minSize
+        && arr.size() <= maxSize
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
     }
 
     // --- Entity Validation Blueprints ---
@@ -66,186 +69,140 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidSupplier(data, userId) {
-      return data.keys().hasAll(['ownerId', 'name', 'contact', 'website', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'contact', 'website', 'notes', 'createdAt', 'updatedAt'])
+    function isValidInsumoCompra(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'fornecedor', 'dataCompra', 'link', 'itens',
+          'frete', 'desconto', 'subtotalItens', 'valor',
+          'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
+          'nome', 'categoria', 'quantidade', 'obs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fornecedor', 'dataCompra', 'link', 'itens',
+          'frete', 'desconto', 'subtotalItens', 'valor',
+          'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
+          'nome', 'categoria', 'quantidade', 'obs', 'createdAt', 'updatedAt'
+        ])
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
         && isValidId(data.ownerId)
-        && isValidStr(data.name, 1, 140)
-        && isValidStr(data.contact, 0, 140)
-        && isValidStr(data.website, 0, 240)
-        && isValidStr(data.notes, 0, 800)
+        && isValidStr(data.fornecedor, 0, 120)
+        && data.dataCompra is timestamp
+        && isValidStr(data.link, 0, 400)
+        && data.itens is list
+        && data.itens.size() >= 1
+        && data.itens.size() <= 30
+        && data.itens[0] is map
+        && isValidNum(data.frete, 0, 10000000)
+        && isValidNum(data.desconto, 0, 10000000)
+        && isValidNum(data.subtotalItens, 0, 10000000)
+        && isValidNum(data.valor, 0, 20000000)
+        && data.formaPagamento in ['pix', 'cartao']
+        && isValidStr(data.cartaoBanco, 0, 60)
+        && data.cartaoModalidade in ['', 'avista', 'parcelado']
+        && isValidInt(data.parcelas, 1, 24)
+        && isValidStr(data.nome, 1, 160)
+        && data.categoria in ['essencia', 'base', 'frasco', 'embalagem', 'equipamento', 'outros', 'frete']
+        && isValidStr(data.quantidade, 0, 60)
+        && isValidStr(data.obs, 0, 600)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidInsumo(data, userId) {
+    function isValidCostConfig(data, userId) {
       return data.keys().hasAll([
-          'ownerId', 'name', 'category', 'subcategory', 'purchasedQty', 'purchaseUnit',
-          'purchasePrice', 'freight', 'totalCost', 'unitCost', 'purchaseDate',
-          'stockEnabled', 'stockQty', 'stockUsed', 'stockMinAlert', 'notes',
-          'priceUpdatedAt', 'createdAt', 'updatedAt'
+          'ownerId', 'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'supplierId', 'supplierName', 'name', 'category', 'subcategory',
-          'purchasedQty', 'purchaseUnit', 'purchasePrice', 'freight', 'totalCost',
-          'unitCost', 'purchaseDate', 'density', 'concentration', 'stockEnabled',
-          'stockQty', 'stockUsed', 'stockMinAlert', 'notes', 'priceUpdatedAt',
+          'ownerId', 'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.ratearFreteDesconto is bool
+        && data.ingredientesBase is map
+        && data.ingredientesBase.size() <= 100
+        && data.embalagens is map
+        && data.embalagens.size() <= 20
+        && data.embalagensExtras is map
+        && data.embalagensExtras.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaceracao(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'numeroLote', 'nome', 'insp', 'genero',
+          'essenciaInsumoKey', 'essenciaNome', 'essenciaCustoMl', 'essenciaModoCusto',
+          'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'tipoOnde', 'linkSite', 'nomeVendedor', 'whatsappVendedor',
+          'baseId', 'baseNome', 'baseDetalhes', 'tamanhosCatalogo',
+          'frascosCustom', 'frascosLote', 'absorverSobraCusto',
+          'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'feedback', 'diario', 'arquivadoHistorico', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'numeroLote', 'nome', 'insp', 'genero',
+          'essenciaInsumoKey', 'essenciaNome', 'essenciaCustoMl', 'essenciaModoCusto',
+          'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'tipoOnde', 'linkSite', 'nomeVendedor', 'whatsappVendedor',
+          'baseId', 'baseNome', 'baseDetalhes', 'ingredientesCustom', 'tamanhosCatalogo',
+          'frascosCustom', 'frascosLote', 'absorverSobraCusto',
+          'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'feedback', 'diario', 'arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal',
           'createdAt', 'updatedAt'
         ])
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
         && isValidId(data.ownerId)
-        && isValidOptStr(data, 'supplierId', 128)
-        && isValidOptStr(data, 'supplierName', 140)
-        && isValidStr(data.name, 1, 160)
-        && data.category in ['Matéria-prima', 'Embalagem']
-        && isValidStr(data.subcategory, 1, 80)
-        && isValidNum(data.purchasedQty, 0.0001, 10000000)
-        && data.purchaseUnit in ['ml', 'L', 'g', 'kg', 'un']
-        && isValidNum(data.purchasePrice, 0, 10000000)
-        && isValidNum(data.freight, 0, 10000000)
-        && isValidNum(data.totalCost, 0, 20000000)
-        && isValidNum(data.unitCost, 0, 10000000)
-        && isValidStr(data.purchaseDate, 4, 30)
-        && isValidOptNum(data, 'density', 0.001, 50)
-        && isValidOptNum(data, 'concentration', 0.001, 100)
-        && data.stockEnabled is bool
-        && isValidNum(data.stockQty, 0, 100000000)
-        && isValidNum(data.stockUsed, 0, 100000000)
-        && isValidNum(data.stockMinAlert, 0, 100000000)
-        && isValidStr(data.notes, 0, 1000)
-        && data.priceUpdatedAt is timestamp
+        && isValidStr(data.numeroLote, 0, 30)
+        && isValidStr(data.nome, 1, 120)
+        && isValidStr(data.insp, 1, 120)
+        && data.genero in ['feminino', 'masculino', 'compartilhado']
+        && isValidStr(data.essenciaInsumoKey, 0, 160)
+        && isValidStr(data.essenciaNome, 0, 160)
+        && isValidNum(data.essenciaCustoMl, 0, 1000000)
+        && data.essenciaModoCusto in ['auto', 'manual']
+        && isValidStr(data.casaEssencia, 0, 120)
+        && isValidStr(data.concentracao, 1, 20)
+        && isValidStr(data.volumeLote, 1, 40)
+        && isValidNum(data.essenciaLoteMl, 0, 1000000)
+        && data.modoCalculoLote in ['essencia', 'lote']
+        && data.manipulado in ['volume', 'peso']
+        && data.tipoOnde in ['', 'site', 'vendedor']
+        && isValidStr(data.linkSite, 0, 320)
+        && isValidStr(data.nomeVendedor, 0, 120)
+        && isValidStr(data.whatsappVendedor, 0, 20)
+        && isValidStr(data.baseId, 1, 60)
+        && isValidStr(data.baseNome, 0, 120)
+        && isValidStr(data.baseDetalhes, 0, 600)
+        && (!('ingredientesCustom' in data) || data.ingredientesCustom == null || (data.ingredientesCustom is list && data.ingredientesCustom.size() <= 30 && (data.ingredientesCustom.size() == 0 || data.ingredientesCustom[0] is map)))
+        && data.tamanhosCatalogo is list
+        && data.tamanhosCatalogo.size() >= 1
+        && data.tamanhosCatalogo.size() <= 3
+        && (data.tamanhosCatalogo[0] is int)
+        && data.frascosCustom is map
+        && data.frascosCustom.size() <= 10
+        && data.frascosLote is map
+        && data.frascosLote.size() <= 10
+        && data.absorverSobraCusto is bool
+        && data.dataInicio is timestamp
+        && isValidInt(data.diasTotais, 1, 3650)
+        && isValidStringList(data.notasOlfativas, 0, 40)
+        && data.resultado in ['', 'aprovado', 'reprovado']
+        && isValidInt(data.notaSimilaridade, 0, 10)
+        && isValidInt(data.notaProjecao, 0, 10)
+        && isValidInt(data.notaFixacao, 0, 10)
+        && isValidNum(data.notaMedia, 0, 10)
+        && isValidStr(data.feedback, 0, 2000)
+        && data.diario is list
+        && data.diario.size() <= 100
+        && (data.diario.size() == 0 || data.diario[0] is map)
+        && data.arquivadoHistorico is bool
+        && (!('arquivadoEm' in data) || data.arquivadoEm == null || data.arquivadoEm is timestamp)
+        && (!('diasMaceradosFinal' in data) || data.diasMaceradosFinal == null || isValidInt(data.diasMaceradosFinal, 0, 36500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
-    }
-
-    function isValidPriceHistory(data, userId, insumoId) {
-      return data.keys().hasAll([
-          'ownerId', 'insumoId', 'supplierName', 'purchasedQty', 'purchaseUnit',
-          'purchasePrice', 'freight', 'totalCost', 'unitCost', 'purchaseDate',
-          'notes', 'createdAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'insumoId', 'supplierName', 'purchasedQty', 'purchaseUnit',
-          'purchasePrice', 'freight', 'totalCost', 'unitCost', 'purchaseDate',
-          'notes', 'createdAt'
-        ])
-        && data.ownerId == request.auth.uid
-        && data.ownerId == userId
-        && data.insumoId == insumoId
-        && isValidId(data.ownerId)
-        && isValidId(data.insumoId)
-        && isValidStr(data.supplierName, 0, 140)
-        && isValidNum(data.purchasedQty, 0.0001, 10000000)
-        && data.purchaseUnit in ['ml', 'L', 'g', 'kg', 'un']
-        && isValidNum(data.purchasePrice, 0, 10000000)
-        && isValidNum(data.freight, 0, 10000000)
-        && isValidNum(data.totalCost, 0, 20000000)
-        && isValidNum(data.unitCost, 0, 10000000)
-        && isValidStr(data.purchaseDate, 4, 30)
-        && isValidStr(data.notes, 0, 500)
-        && data.createdAt is timestamp;
-    }
-
-    function isValidStockMovement(data, userId) {
-      return data.keys().hasAll([
-          'ownerId', 'insumoId', 'insumoName', 'type', 'quantity', 'unit', 'reason', 'createdAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'insumoId', 'insumoName', 'type', 'quantity', 'unit', 'reason', 'createdAt'
-        ])
-        && data.ownerId == request.auth.uid
-        && data.ownerId == userId
-        && isValidId(data.ownerId)
-        && isValidId(data.insumoId)
-        && isValidStr(data.insumoName, 1, 160)
-        && data.type in ['entrada', 'saida', 'ajuste', 'producao']
-        && isValidNum(data.quantity, 0.0001, 100000000)
-        && data.unit in ['ml', 'L', 'g', 'kg', 'un']
-        && isValidStr(data.reason, 1, 300)
-        && data.createdAt is timestamp;
-    }
-
-    function isValidCustomBase(data, userId) {
-      return data.keys().hasAll([
-          'ownerId', 'name', 'baseType', 'batchQty', 'batchUnit',
-          'purchasePrice', 'freight', 'ingredients', 'notes', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'name', 'baseType', 'propChoice', 'batchQty', 'batchUnit',
-          'purchasePrice', 'freight', 'ingredients', 'notes', 'createdAt', 'updatedAt'
-        ])
-        && data.ownerId == request.auth.uid
-        && data.ownerId == userId
-        && isValidId(data.ownerId)
-        && isValidStr(data.name, 1, 140)
-        && data.baseType in ['predefined_override', 'custom', 'purchased_ready']
-        && isValidOptStr(data, 'propChoice', 40)
-        && isValidNum(data.batchQty, 0.0001, 10000000)
-        && data.batchUnit in ['ml', 'g']
-        && isValidNum(data.purchasePrice, 0, 10000000)
-        && isValidNum(data.freight, 0, 10000000)
-        && data.ingredients is list
-        && data.ingredients.size() <= 60
-        && (data.ingredients.size() == 0 || data.ingredients[0] is map)
-        && isValidStr(data.notes, 0, 800)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidFormula(data, userId) {
-      return data.keys().hasAll([
-          'ownerId', 'brandName', 'perfumeName', 'inspiredBy', 'version',
-          'status', 'targetVolumeMl', 'unitCost', 'data', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'brandName', 'perfumeName', 'inspiredBy', 'version',
-          'status', 'targetVolumeMl', 'unitCost', 'data', 'createdAt', 'updatedAt'
-        ])
-        && data.ownerId == request.auth.uid
-        && data.ownerId == userId
-        && isValidId(data.ownerId)
-        && isValidStr(data.brandName, 0, 140)
-        && isValidStr(data.perfumeName, 0, 160)
-        && isValidStr(data.inspiredBy, 1, 160)
-        && data.version is int && data.version >= 1 && data.version <= 10000
-        && data.status in ['rascunho', 'finalizada']
-        && isValidNum(data.targetVolumeMl, 0.1, 1000000)
-        && isValidNum(data.unitCost, 0, 10000000)
-        && data.data is map
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidCalculation(data, userId) {
-      return data.keys().hasAll([
-          'ownerId', 'brandName', 'perfumeName', 'inspiredBy', 'formulaVersion',
-          'sizeMl', 'liquidCost', 'packagingCost', 'unitCost', 'stockDeducted',
-          'result', 'draftSnapshot', 'createdAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'formulaId', 'brandName', 'perfumeName', 'inspiredBy',
-          'formulaVersion', 'sizeMl', 'liquidCost', 'packagingCost', 'unitCost',
-          'stockDeducted', 'result', 'draftSnapshot', 'createdAt'
-        ])
-        && data.ownerId == request.auth.uid
-        && data.ownerId == userId
-        && isValidId(data.ownerId)
-        && isValidOptStr(data, 'formulaId', 128)
-        && isValidStr(data.brandName, 0, 140)
-        && isValidStr(data.perfumeName, 0, 160)
-        && isValidStr(data.inspiredBy, 1, 160)
-        && data.formulaVersion is int && data.formulaVersion >= 1 && data.formulaVersion <= 10000
-        && isValidNum(data.sizeMl, 0.1, 1000000)
-        && isValidNum(data.liquidCost, 0, 10000000)
-        && isValidNum(data.packagingCost, 0, 10000000)
-        && isValidNum(data.unitCost, 0, 10000000)
-        && data.stockDeducted is bool
-        && data.result is map
-        && data.draftSnapshot is map
-        && data.createdAt is timestamp;
     }
 
     // --- Collection Rules ---
@@ -284,142 +241,86 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      match /suppliers/{supplierId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(supplierId);
+      match /insumoCompras/{compraId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(compraId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(userId)
-          && isValidId(supplierId)
-          && isValidSupplier(incoming(), userId)
+          && isValidId(compraId)
+          && isValidInsumoCompra(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isOwner(userId)
           && isValidId(userId)
-          && isValidId(supplierId)
-          && isValidSupplier(incoming(), userId)
+          && isValidId(compraId)
+          && isValidInsumoCompra(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contact', 'website', 'notes', 'updatedAt']);
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(supplierId);
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fornecedor', 'dataCompra', 'link', 'itens',
+            'frete', 'desconto', 'subtotalItens', 'valor',
+            'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
+            'nome', 'categoria', 'quantidade', 'obs', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(compraId);
       }
 
-      match /insumos/{insumoId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(insumoId);
+      match /costConfig/{configId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(configId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(userId)
-          && isValidId(insumoId)
-          && isValidInsumo(incoming(), userId)
+          && isValidId(configId)
+          && isValidCostConfig(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(configId)
+          && isValidCostConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(configId);
+      }
+
+      match /maceracoes/{macId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(macId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(macId)
+          && isValidMaceracao(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isOwner(userId)
           && isValidId(userId)
-          && isValidId(insumoId)
-          && isValidInsumo(incoming(), userId)
+          && isValidId(macId)
+          && isValidMaceracao(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'supplierId', 'supplierName', 'name', 'category', 'subcategory',
-              'purchasedQty', 'purchaseUnit', 'purchasePrice', 'freight', 'totalCost',
-              'unitCost', 'purchaseDate', 'density', 'concentration', 'stockEnabled',
-              'stockQty', 'stockUsed', 'stockMinAlert', 'notes', 'priceUpdatedAt', 'updatedAt'
-            ])
+              'numeroLote', 'nome', 'insp', 'genero',
+              'essenciaInsumoKey', 'essenciaNome', 'essenciaCustoMl', 'essenciaModoCusto',
+              'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+              'manipulado', 'tipoOnde', 'linkSite', 'nomeVendedor', 'whatsappVendedor',
+              'baseId', 'baseNome', 'baseDetalhes', 'ingredientesCustom', 'tamanhosCatalogo',
+              'frascosCustom', 'frascosLote', 'absorverSobraCusto',
+              'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
+              'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+              'feedback', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['diario', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal', 'updatedAt'])
           );
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(insumoId);
-
-        match /priceHistory/{historyId} {
-          allow get: if isOwner(userId) && isValidId(userId) && isValidId(insumoId) && isValidId(historyId);
-          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-          allow create: if isOwner(userId)
-            && isValidId(userId)
-            && isValidId(insumoId)
-            && isValidId(historyId)
-            && isValidPriceHistory(incoming(), userId, insumoId)
-            && incoming().createdAt == request.time
-            && exists(/databases/$(database)/documents/users/$(userId)/insumos/$(insumoId));
-          allow update: if false;
-          allow delete: if isOwner(userId) && isValidId(userId) && isValidId(insumoId) && isValidId(historyId);
-        }
-      }
-
-      match /stockMovements/{movementId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(movementId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(movementId)
-          && isValidStockMovement(incoming(), userId)
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId)/insumos/$(incoming().insumoId));
-        allow update: if false;
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(movementId);
-      }
-
-      match /customBases/{baseId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(baseId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(baseId)
-          && isValidCustomBase(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(baseId)
-          && isValidCustomBase(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'baseType', 'propChoice', 'batchQty', 'batchUnit',
-            'purchasePrice', 'freight', 'ingredients', 'notes', 'updatedAt'
-          ]);
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(baseId);
-      }
-
-      match /formulas/{formulaId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(formulaId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(formulaId)
-          && isValidFormula(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(formulaId)
-          && isValidFormula(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'brandName', 'perfumeName', 'inspiredBy', 'version',
-            'status', 'targetVolumeMl', 'unitCost', 'data', 'updatedAt'
-          ]);
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(formulaId);
-      }
-
-      match /calculations/{calculationId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(calculationId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isOwner(userId)
-          && isValidId(userId)
-          && isValidId(calculationId)
-          && isValidCalculation(incoming(), userId)
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        // Historical calculations are immutable snapshots
-        allow update: if false;
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(calculationId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(macId);
       }
     }
   }
