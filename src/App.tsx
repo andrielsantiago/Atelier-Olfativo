@@ -1,6 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { Calculator, FlaskConical, LogOut, Menu, Package, X } from 'lucide-react';
+import {
+  Calculator,
+  CheckCircle2,
+  FlaskConical,
+  LogOut,
+  Package,
+  PlusCircle,
+  Receipt,
+  ShoppingBag,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { AuthView } from './components/AuthView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InsumoCompraModal } from './components/InsumoCompraModal';
@@ -38,21 +48,32 @@ interface PanelCardFigureProps {
   src: string;
   alt: string;
   fallback: React.ReactNode;
+  size?: 'sm' | 'md';
 }
 
-const PanelCardFigure: React.FC<PanelCardFigureProps> = ({ src, alt, fallback }) => {
+const PanelCardFigure: React.FC<PanelCardFigureProps> = ({
+  src,
+  alt,
+  fallback,
+  size = 'md',
+}) => {
   const [failed, setFailed] = useState(false);
+  const dim = size === 'sm' ? 'w-11 h-11 rounded-xl' : 'w-12 h-12 rounded-xl';
 
   if (failed) {
     return (
-      <div className="w-12 h-12 rounded-xl border border-[#c9a227]/40 bg-[#111111] flex items-center justify-center shrink-0">
+      <div
+        className={`${dim} border border-[#c9a227]/40 bg-[#111111] flex items-center justify-center shrink-0`}
+      >
         {fallback}
       </div>
     );
   }
 
   return (
-    <div className="w-12 h-12 rounded-xl border border-[#c9a227]/40 bg-[#151515] overflow-hidden shrink-0">
+    <div
+      className={`${dim} border border-[#c9a227]/40 bg-[#151515] overflow-hidden shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.45)]`}
+    >
       <img
         src={src}
         alt={alt}
@@ -77,7 +98,7 @@ function AppShell() {
   const [authReady, setAuthReady] = useState(false);
   const [tab, setTab] = useState<AppTab>('maceracao');
   const [insumosSubTab, setInsumosSubTab] = useState<'compras' | 'custos'>('compras');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const activeSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [compras, setCompras] = useState<InsumoCompra[]>([]);
   const [costConfig, setCostConfig] = useState<CostProductionConfig>(() =>
@@ -190,12 +211,38 @@ function AppShell() {
     [compras]
   );
 
+  const totalItensComprados = useMemo(
+    () => compras.reduce((acc, compra) => acc + (compra.itens?.length || 0), 0),
+    [compras]
+  );
+
+  const selectSection = (
+    nextTab: AppTab,
+    options?: { insumosSub?: 'compras' | 'custos'; scrollOnMobile?: boolean }
+  ) => {
+    setTab(nextTab);
+    if (options?.insumosSub) {
+      setInsumosSubTab(options.insumosSub);
+    }
+    if (
+      options?.scrollOnMobile !== false &&
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768
+    ) {
+      requestAnimationFrame(() => {
+        activeSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    }
+  };
+
   const openNewMaceracao = () => {
     setEditingMac(null);
     setDuplicateMac(null);
     setSimulatorSeed(null);
     setMacModalOpen(true);
-    setMobileMenuOpen(false);
   };
 
   const openEditMaceracao = (record: MaceracaoRecord) => {
@@ -285,25 +332,23 @@ function AppShell() {
 
   return (
     <div className="min-h-screen bg-[#0d0d0d] text-[#eeeeee] flex flex-col">
-      {/* Strict 3-Zone Top Navigation Bar */}
+      {/* Compact Panel Header */}
       <header className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-sm border-b border-[#d4af37]/25 no-print">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-          {/* Zone 1: Brand */}
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setTab('maceracao')}
-            className="font-serif text-2xl font-bold tracking-tight text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => selectSection('maceracao', { scrollOnMobile: false })}
+            className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Bancada Olfativa
           </button>
 
-          {/* Zone 2: Primary Navigation (3 modules) */}
           <nav className="hidden md:flex items-center gap-7 text-xs font-bold uppercase tracking-[0.08em]">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => selectSection(item.id, { scrollOnMobile: false })}
                 className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                   tab === item.id
                     ? 'text-[#f5d97a] border-[#c9a227]'
@@ -315,229 +360,308 @@ function AppShell() {
             ))}
           </nav>
 
-          {/* Zone 3: 1 Primary CTA */}
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={openNewMaceracao}
-              className="hidden sm:inline-flex px-4 py-2 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Nova maceração
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="md:hidden p-2 rounded-lg border border-[#c9a227]/50 text-[#f5d97a] cursor-pointer"
-              aria-label="Abrir menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#d4af37]/25 bg-[#151515] px-4 py-4 space-y-2">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold ${
-                  tab === item.id
-                    ? 'bg-[#c9a227] text-[#0d0d0d]'
-                    : 'text-[#cccccc] hover:bg-[#222222]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={openNewMaceracao}
-              className="block w-full text-center px-3 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-sm font-bold"
-            >
-              Nova maceração
-            </button>
-          </div>
-        )}
-      </header>
-
-      {/* Slim Secondary Workspace Bar */}
-      <div className="border-b border-[#222222] bg-[#151515] no-print">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-[#999999]">
-          <div className="flex items-center gap-3 tabular-nums">
-            <span>{macStats.ativos} em maceração</span>
-            <span aria-hidden="true" className="text-[#444444]">·</span>
-            <span>{compras.length} compras registradas</span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="truncate max-w-[220px] font-semibold text-[#f5d97a]">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden sm:inline truncate max-w-[160px] text-xs font-semibold text-[#f5d97a]">
               {user.name}
             </span>
-            <span aria-hidden="true" className="text-[#444444]">·</span>
+            <button
+              type="button"
+              onClick={openNewMaceracao}
+              className="hidden sm:inline-flex px-3.5 py-1.5 rounded-lg bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              + Nova maceração
+            </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#c94a4a]/60 text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white transition-colors cursor-pointer whitespace-nowrap font-bold text-[11px]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#c94a4a]/70 text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white transition-colors cursor-pointer whitespace-nowrap font-bold text-xs"
             >
-              <LogOut className="w-3 h-3" />
+              <LogOut className="w-3.5 h-3.5" />
               <span>Sair</span>
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-6 py-7 space-y-7">
+      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
         {syncError && (
           <div className="p-4 rounded-xl border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">
             Erro de sincronização com o banco de dados: {syncError}
           </div>
         )}
 
-        {/* 3-Card Panel Switcher inspired by painel.html (.menu-cards) */}
-        <section
-          aria-label="Módulos da Bancada Olfativa"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3 no-print"
-        >
-          <button
-            type="button"
-            onClick={() => setTab('maceracao')}
-            className={`relative p-4 rounded-xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
-              tab === 'maceracao'
-                ? 'border-[#c9a227] bg-[#c9a227]/12 shadow-[0_6px_18px_rgba(201,162,39,0.18)]'
-                : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/60'
-            }`}
-          >
-            <PanelCardFigure
-              src={cardMaceracaoImg}
-              alt="Figura do módulo de Maceração"
-              fallback={<FlaskConical className="w-6 h-6 text-[#f5d97a]" />}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`text-xs font-extrabold uppercase tracking-[0.06em] ${
-                    tab === 'maceracao' ? 'text-white' : 'text-[#f5d97a]'
-                  }`}
-                >
-                  Maceração
-                </span>
-                {macStats.prontos > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-gradient-to-br from-[#25D366] to-[#4caf50] text-[#0d0d0d] text-[10px] font-extrabold tabular-nums">
-                    {macStats.prontos} pronto{macStats.prontos > 1 ? 's' : ''}
-                  </span>
-                )}
+        {/* Panel Dashboard: 3-Column KPI Strip + Grid Tiles + Wide Feature Cards */}
+        <section aria-label="Painel da Bancada Olfativa" className="space-y-3 no-print">
+          {/* Row 1: 3-Column KPI Summary Cards */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => selectSection('maceracao')}
+              className={`rounded-xl border p-3 sm:p-3.5 text-center transition-all cursor-pointer ${
+                tab === 'maceracao'
+                  ? 'border-[#c9a227]/70 bg-[#c9a227]/10'
+                  : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/60'
+              }`}
+            >
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#f5d97a] leading-none tabular-nums">
+                {macStats.ativos}
               </div>
-              <p className="font-mono text-xs text-[#999999] tabular-nums mt-1 truncate">
-                {macStats.ativos} lote{macStats.ativos === 1 ? '' : 's'} em andamento
-              </p>
-            </div>
-          </button>
+              <div className="mt-1.5 inline-flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[#999999]">
+                <FlaskConical className="w-3 h-3 text-[#c9a227] shrink-0" />
+                <span>Em maceração</span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setTab('insumos')}
-            className={`relative p-4 rounded-xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
-              tab === 'insumos'
-                ? 'border-[#c9a227] bg-[#c9a227]/12 shadow-[0_6px_18px_rgba(201,162,39,0.18)]'
-                : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/60'
-            }`}
-          >
-            <PanelCardFigure
-              src={cardInsumosImg}
-              alt="Figura do módulo de Insumos e Gastos"
-              fallback={<Package className="w-6 h-6 text-[#f5d97a]" />}
-            />
-            <div className="min-w-0 flex-1">
-              <span
-                className={`block text-xs font-extrabold uppercase tracking-[0.06em] ${
-                  tab === 'insumos' ? 'text-white' : 'text-[#f5d97a]'
+            <button
+              type="button"
+              onClick={() => selectSection('maceracao')}
+              className={`rounded-xl border p-3 sm:p-3.5 text-center transition-all cursor-pointer ${
+                macStats.prontos > 0
+                  ? 'border-[#25D366]/60 bg-[#25D366]/10 hover:bg-[#25D366]/15'
+                  : 'border-[#333333] bg-[#151515] hover:border-[#25D366]/50'
+              }`}
+            >
+              <div
+                className={`text-2xl sm:text-3xl font-extrabold leading-none tabular-nums ${
+                  macStats.prontos > 0 ? 'text-[#25D366]' : 'text-[#888888]'
                 }`}
               >
-                Insumos & Gastos
-              </span>
-              <p className="font-mono text-xs text-[#999999] tabular-nums mt-1 truncate">
-                {formatCurrency(totalInvestidoInsumos)} · {compras.length} compra
-                {compras.length === 1 ? '' : 's'}
-              </p>
-            </div>
-          </button>
+                {macStats.prontos}
+              </div>
+              <div className="mt-1.5 inline-flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[#999999]">
+                <CheckCircle2
+                  className={`w-3 h-3 shrink-0 ${
+                    macStats.prontos > 0 ? 'text-[#25D366]' : 'text-[#777777]'
+                  }`}
+                />
+                <span>Prontos</span>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setTab('simulador')}
-            className={`relative p-4 rounded-xl border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
-              tab === 'simulador'
-                ? 'border-[#c9a227] bg-[#c9a227]/12 shadow-[0_6px_18px_rgba(201,162,39,0.18)]'
-                : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/60'
-            }`}
-          >
-            <PanelCardFigure
-              src={cardSimuladorImg}
-              alt="Figura do módulo Simulador de Custos"
-              fallback={<Calculator className="w-6 h-6 text-[#f5d97a]" />}
-            />
-            <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => selectSection('insumos', { insumosSub: 'compras' })}
+              className="rounded-xl border border-[#ff9800]/55 bg-[#ff9800]/8 hover:bg-[#ff9800]/14 p-3 sm:p-3.5 text-center transition-all cursor-pointer"
+            >
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#ff9800] leading-none tabular-nums">
+                {compras.length}
+              </div>
+              <div className="mt-1.5 inline-flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[#999999]">
+                <ShoppingBag className="w-3 h-3 text-[#ff9800] shrink-0" />
+                <span>Compras</span>
+              </div>
+            </button>
+          </div>
+
+          {/* Row 2: Panel Tile Grid (2 cols mobile / 4 cols desktop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => selectSection('maceracao')}
+              className={`relative rounded-xl border p-4 min-h-[104px] flex flex-col items-center justify-center gap-2.5 text-center transition-all cursor-pointer ${
+                tab === 'maceracao'
+                  ? 'border-[#c9a227] bg-[#c9a227]/12 shadow-[0_6px_18px_rgba(201,162,39,0.2)] -translate-y-0.5'
+                  : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/65 hover:bg-[#c9a227]/8'
+              }`}
+            >
+              {macStats.prontos > 0 && (
+                <span className="absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded bg-[#25D366] text-[#0d0d0d] text-[10px] font-extrabold tabular-nums">
+                  {macStats.prontos} pronto{macStats.prontos > 1 ? 's' : ''}
+                </span>
+              )}
+              <PanelCardFigure
+                src={cardMaceracaoImg}
+                alt="Figura do módulo de Maceração"
+                size="sm"
+                fallback={<FlaskConical className="w-6 h-6 text-[#f5d97a]" />}
+              />
               <span
-                className={`block text-xs font-extrabold uppercase tracking-[0.06em] ${
-                  tab === 'simulador' ? 'text-white' : 'text-[#f5d97a]'
+                className={`text-[11px] font-extrabold uppercase tracking-[0.07em] ${
+                  tab === 'maceracao' ? 'text-white' : 'text-[#f5d97a]'
                 }`}
               >
-                Simulador de Custos
+                Maceração
               </span>
-              <p className="font-mono text-xs text-[#999999] tabular-nums mt-1 truncate">
-                30 · 50 · 100ml por lote
-              </p>
-            </div>
-          </button>
+            </button>
+
+            <button
+              type="button"
+              onClick={openNewMaceracao}
+              className="rounded-xl border border-[#333333] bg-[#151515] hover:border-[#c9a227]/70 hover:bg-[#c9a227]/10 p-4 min-h-[104px] flex flex-col items-center justify-center gap-2.5 text-center transition-all cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl border border-[#c9a227]/40 bg-[#111111] flex items-center justify-center">
+                <PlusCircle className="w-6 h-6 text-[#f5d97a]" />
+              </div>
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#f5d97a]">
+                Nova Maceração
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openNewCompra}
+              className="rounded-xl border border-[#333333] bg-[#151515] hover:border-[#c9a227]/70 hover:bg-[#c9a227]/10 p-4 min-h-[104px] flex flex-col items-center justify-center gap-2.5 text-center transition-all cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl border border-[#ff9800]/40 bg-[#111111] flex items-center justify-center">
+                <Receipt className="w-6 h-6 text-[#ff9800]" />
+              </div>
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#f5d97a]">
+                Nova Compra
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectSection('insumos', { insumosSub: 'custos' })}
+              className={`rounded-xl border p-4 min-h-[104px] flex flex-col items-center justify-center gap-2.5 text-center transition-all cursor-pointer ${
+                tab === 'insumos' && insumosSubTab === 'custos'
+                  ? 'border-[#c9a227] bg-[#c9a227]/12 shadow-[0_6px_18px_rgba(201,162,39,0.2)] -translate-y-0.5'
+                  : 'border-[#333333] bg-[#151515] hover:border-[#c9a227]/65 hover:bg-[#c9a227]/8'
+              }`}
+            >
+              <div className="w-11 h-11 rounded-xl border border-[#25D366]/40 bg-[#111111] flex items-center justify-center">
+                <SlidersHorizontal className="w-6 h-6 text-[#25D366]" />
+              </div>
+              <span
+                className={`text-[11px] font-extrabold uppercase tracking-[0.07em] ${
+                  tab === 'insumos' && insumosSubTab === 'custos'
+                    ? 'text-white'
+                    : 'text-[#f5d97a]'
+                }`}
+              >
+                Bases &amp; Frascos
+              </span>
+            </button>
+          </div>
+
+          {/* Row 3: Wide Feature Summary Cards (Insumos & Gastos + Simulador de Custos) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => selectSection('insumos', { insumosSub: 'compras' })}
+              className={`rounded-xl border px-4 py-3.5 min-h-[82px] flex items-center justify-between gap-4 text-left transition-all cursor-pointer ${
+                tab === 'insumos' && insumosSubTab === 'compras'
+                  ? 'border-[#c9a227] bg-gradient-to-br from-[#c9a227]/18 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
+                  : 'border-[#c9a227]/35 bg-gradient-to-br from-[#c9a227]/10 to-[#151515] hover:border-[#c9a227]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <PanelCardFigure
+                  src={cardInsumosImg}
+                  alt="Figura do módulo de Insumos e Gastos"
+                  fallback={<Package className="w-6 h-6 text-[#f5d97a]" />}
+                />
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs font-extrabold uppercase tracking-[0.06em] ${
+                      tab === 'insumos' && insumosSubTab === 'compras'
+                        ? 'text-white'
+                        : 'text-[#f5d97a]'
+                    }`}
+                  >
+                    Insumos &amp; Gastos
+                  </span>
+                  <span className="block text-[11px] text-[#999999] leading-snug mt-1">
+                    Compras com múltiplos itens, frete, links e balanço total
+                  </span>
+                </div>
+              </div>
+
+              <div className="shrink-0 text-right">
+                <div className="font-serif text-base sm:text-lg font-extrabold text-[#f5d97a] tabular-nums whitespace-nowrap">
+                  {formatCurrency(totalInvestidoInsumos)}
+                </div>
+                <div className="text-[11px] font-semibold text-[#999999] tabular-nums whitespace-nowrap mt-0.5">
+                  {compras.length} compra{compras.length === 1 ? '' : 's'} ({totalItensComprados}{' '}
+                  ite{totalItensComprados === 1 ? 'm' : 'ns'})
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectSection('simulador')}
+              className={`rounded-xl border px-4 py-3.5 min-h-[82px] flex items-center justify-between gap-4 text-left transition-all cursor-pointer ${
+                tab === 'simulador'
+                  ? 'border-[#c9a227] bg-gradient-to-br from-[#25D366]/14 via-[#c9a227]/14 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
+                  : 'border-[#c9a227]/40 bg-gradient-to-br from-[#25D366]/8 via-[#c9a227]/8 to-[#151515] hover:border-[#c9a227]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <PanelCardFigure
+                  src={cardSimuladorImg}
+                  alt="Figura do módulo Simulador de Custos"
+                  fallback={<Calculator className="w-6 h-6 text-[#f5d97a]" />}
+                />
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs font-extrabold uppercase tracking-[0.06em] ${
+                      tab === 'simulador' ? 'text-white' : 'text-[#f5d97a]'
+                    }`}
+                  >
+                    Simulador de Custos
+                  </span>
+                  <span className="block text-[11px] text-[#999999] leading-snug mt-1">
+                    Teste uma essência (R$ e ml), escolha a base e % para ver 30ml, 50ml e 100ml
+                  </span>
+                </div>
+              </div>
+
+              <div className="shrink-0 text-right">
+                <div className="font-serif text-sm sm:text-base font-extrabold text-[#25D366] tabular-nums whitespace-nowrap">
+                  30 · 50 · 100ml
+                </div>
+                <div className="text-[11px] font-semibold text-[#999999] whitespace-nowrap mt-0.5">
+                  Base + Essência + %
+                </div>
+              </div>
+            </button>
+          </div>
         </section>
 
-        {tab === 'maceracao' && (
-          <MaceracaoView
-            uid={user.uid}
-            maceracoes={maceracoes}
-            compras={compras}
-            costConfig={costConfig}
-            loading={loadingData}
-            onNewMaceracao={openNewMaceracao}
-            onEditMaceracao={openEditMaceracao}
-            onDuplicateMaceracao={openDuplicateMaceracao}
-            onOpenFicha={(rec) => setFichaMacId(rec.id)}
-          />
-        )}
+        <div ref={activeSectionRef} className="scroll-mt-20">
+          {tab === 'maceracao' && (
+            <MaceracaoView
+              uid={user.uid}
+              maceracoes={maceracoes}
+              compras={compras}
+              costConfig={costConfig}
+              loading={loadingData}
+              onNewMaceracao={openNewMaceracao}
+              onEditMaceracao={openEditMaceracao}
+              onDuplicateMaceracao={openDuplicateMaceracao}
+              onOpenFicha={(rec) => setFichaMacId(rec.id)}
+            />
+          )}
 
-        {tab === 'insumos' && (
-          <InsumosView
-            uid={user.uid}
-            compras={compras}
-            costConfig={costConfig}
-            maceracoes={maceracoes}
-            loading={loadingData}
-            activeSubTab={insumosSubTab}
-            onChangeSubTab={setInsumosSubTab}
-            onNewCompra={openNewCompra}
-            onEditCompra={openEditCompra}
-            onRepeatCompra={openRepeatCompra}
-          />
-        )}
+          {tab === 'insumos' && (
+            <InsumosView
+              uid={user.uid}
+              compras={compras}
+              costConfig={costConfig}
+              maceracoes={maceracoes}
+              loading={loadingData}
+              activeSubTab={insumosSubTab}
+              onChangeSubTab={setInsumosSubTab}
+              onNewCompra={openNewCompra}
+              onEditCompra={openEditCompra}
+              onRepeatCompra={openRepeatCompra}
+            />
+          )}
 
-        {tab === 'simulador' && (
-          <SimuladorCustosView
-            compras={compras}
-            costConfig={costConfig}
-            onGoToCustos={() => {
-              setTab('insumos');
-              setInsumosSubTab('custos');
-            }}
-            onUseInNewMaceracao={openFromSimulator}
-          />
-        )}
+          {tab === 'simulador' && (
+            <SimuladorCustosView
+              compras={compras}
+              costConfig={costConfig}
+              onGoToCustos={() => {
+                setTab('insumos');
+                setInsumosSubTab('custos');
+              }}
+              onUseInNewMaceracao={openFromSimulator}
+            />
+          )}
+        </div>
       </main>
 
       <footer className="border-t border-[#d4af37]/20 py-5 text-center text-xs text-[#777777] no-print">
