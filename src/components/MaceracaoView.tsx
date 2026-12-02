@@ -5,7 +5,6 @@ import {
   Edit3,
   FileText,
   FlaskConical,
-  Plus,
   RotateCcw,
   Search,
   Trash2,
@@ -161,25 +160,6 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Info Hint + Full-width Gold CTA matching video reference */}
-      <div className="space-y-3">
-        <p className="text-xs text-[#cccccc] leading-relaxed flex items-start gap-2">
-          <span aria-hidden="true" className="shrink-0">💡</span>
-          <span>
-            Controle interno dos perfumes que estão descansando. Ao atingir a data final, você
-            pode concluir o lote e manter o registro completo no histórico.
-          </span>
-        </p>
-
-        <button
-          type="button"
-          onClick={onNewMaceracao}
-          className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs sm:text-sm font-extrabold uppercase tracking-[0.08em] shadow-[0_6px_18px_rgba(201,162,39,0.25)] hover:brightness-105 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Plus className="w-4 h-4 stroke-[2.75]" />
-          <span>Adicionar Perfume em Maceração</span>
-        </button>
-      </div>
 
       {actionError && (
         <div className="p-3.5 rounded-xl border border-[#c94a4a] bg-[#c94a4a]/10 text-xs text-[#ff6b6b]">

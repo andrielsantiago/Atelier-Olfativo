@@ -96,7 +96,7 @@ function AppShell() {
   );
   const [user, setUser] = useState<AppUserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [tab, setTab] = useState<AppTab>('maceracao');
+  const [tab, setTab] = useState<AppTab | null>(null);
   const [insumosSubTab, setInsumosSubTab] = useState<'compras' | 'custos'>('compras');
   const activeSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -217,7 +217,7 @@ function AppShell() {
   );
 
   const selectSection = (
-    nextTab: AppTab,
+    nextTab: AppTab | null,
     options?: { insumosSub?: 'compras' | 'custos'; scrollOnMobile?: boolean }
   ) => {
     setTab(nextTab);
@@ -225,6 +225,7 @@ function AppShell() {
       setInsumosSubTab(options.insumosSub);
     }
     if (
+      nextTab !== null &&
       options?.scrollOnMobile !== false &&
       typeof window !== 'undefined' &&
       window.innerWidth < 768
@@ -287,7 +288,7 @@ function AppShell() {
 
   const handleLogout = async () => {
     await signOut(auth);
-    setTab('maceracao');
+    setTab(null);
   };
 
   const handleExitSharedFicha = () => {
@@ -337,7 +338,7 @@ function AppShell() {
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => selectSection('maceracao', { scrollOnMobile: false })}
+            onClick={() => selectSection(null, { scrollOnMobile: false })}
             className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Bancada Olfativa
@@ -620,48 +621,50 @@ function AppShell() {
           </div>
         </section>
 
-        <div ref={activeSectionRef} className="scroll-mt-20">
-          {tab === 'maceracao' && (
-            <MaceracaoView
-              uid={user.uid}
-              maceracoes={maceracoes}
-              compras={compras}
-              costConfig={costConfig}
-              loading={loadingData}
-              onNewMaceracao={openNewMaceracao}
-              onEditMaceracao={openEditMaceracao}
-              onDuplicateMaceracao={openDuplicateMaceracao}
-              onOpenFicha={(rec) => setFichaMacId(rec.id)}
-            />
-          )}
+        {tab && (
+          <div ref={activeSectionRef} className="scroll-mt-20">
+            {tab === 'maceracao' && (
+              <MaceracaoView
+                uid={user.uid}
+                maceracoes={maceracoes}
+                compras={compras}
+                costConfig={costConfig}
+                loading={loadingData}
+                onNewMaceracao={openNewMaceracao}
+                onEditMaceracao={openEditMaceracao}
+                onDuplicateMaceracao={openDuplicateMaceracao}
+                onOpenFicha={(rec) => setFichaMacId(rec.id)}
+              />
+            )}
 
-          {tab === 'insumos' && (
-            <InsumosView
-              uid={user.uid}
-              compras={compras}
-              costConfig={costConfig}
-              maceracoes={maceracoes}
-              loading={loadingData}
-              activeSubTab={insumosSubTab}
-              onChangeSubTab={setInsumosSubTab}
-              onNewCompra={openNewCompra}
-              onEditCompra={openEditCompra}
-              onRepeatCompra={openRepeatCompra}
-            />
-          )}
+            {tab === 'insumos' && (
+              <InsumosView
+                uid={user.uid}
+                compras={compras}
+                costConfig={costConfig}
+                maceracoes={maceracoes}
+                loading={loadingData}
+                activeSubTab={insumosSubTab}
+                onChangeSubTab={setInsumosSubTab}
+                onNewCompra={openNewCompra}
+                onEditCompra={openEditCompra}
+                onRepeatCompra={openRepeatCompra}
+              />
+            )}
 
-          {tab === 'simulador' && (
-            <SimuladorCustosView
-              compras={compras}
-              costConfig={costConfig}
-              onGoToCustos={() => {
-                setTab('insumos');
-                setInsumosSubTab('custos');
-              }}
-              onUseInNewMaceracao={openFromSimulator}
-            />
-          )}
-        </div>
+            {tab === 'simulador' && (
+              <SimuladorCustosView
+                compras={compras}
+                costConfig={costConfig}
+                onGoToCustos={() => {
+                  setTab('insumos');
+                  setInsumosSubTab('custos');
+                }}
+                onUseInNewMaceracao={openFromSimulator}
+              />
+            )}
+          </div>
+        )}
       </main>
 
       <footer className="border-t border-[#d4af37]/20 py-5 text-center text-xs text-[#777777] no-print">
