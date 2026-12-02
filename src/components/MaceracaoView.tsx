@@ -160,65 +160,25 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d4af37]/25 pb-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
-            Maturação & Fichas Técnicas
-          </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#f5d97a] mt-1">
-            Perfumes em Maceração
-          </h1>
-        </div>
+    <div className="space-y-4">
+      {/* Top Info Hint + Full-width Gold CTA matching video reference */}
+      <div className="space-y-3">
+        <p className="text-xs text-[#cccccc] leading-relaxed flex items-start gap-2">
+          <span aria-hidden="true" className="shrink-0">💡</span>
+          <span>
+            Controle interno dos perfumes que estão descansando. Ao atingir a data final, você
+            pode concluir o lote e manter o registro completo no histórico.
+          </span>
+        </p>
+
         <button
           type="button"
           onClick={onNewMaceracao}
-          className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs sm:text-sm font-extrabold uppercase tracking-[0.08em] shadow-[0_6px_18px_rgba(201,162,39,0.25)] hover:brightness-105 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
-          Nova Maceração
+          <Plus className="w-4 h-4 stroke-[2.75]" />
+          <span>Adicionar Perfume em Maceração</span>
         </button>
-      </div>
-
-      {/* Telemetry KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
-          <p className="text-[11px] uppercase tracking-wider text-[#888888] font-semibold">
-            Em andamento
-          </p>
-          <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
-            {ativos.length}
-          </p>
-        </div>
-        <div
-          className={`p-4 rounded-xl border bg-[#151515] ${
-            prontosCount > 0 ? 'border-[#25D366]/50 bg-[#25D366]/5' : 'border-[#333333]'
-          }`}
-        >
-          <p className="text-[11px] uppercase tracking-wider text-[#888888] font-semibold">
-            Prontos para concluir
-          </p>
-          <p className="font-serif text-3xl font-bold text-[#25D366] tabular-nums mt-1">
-            {prontosCount}
-          </p>
-        </div>
-        <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
-          <p className="text-[11px] uppercase tracking-wider text-[#888888] font-semibold">
-            Concluídos no histórico
-          </p>
-          <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
-            {historico.length}
-          </p>
-        </div>
-        <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
-          <p className="text-[11px] uppercase tracking-wider text-[#888888] font-semibold">
-            Aprovados
-          </p>
-          <p className="font-serif text-3xl font-bold text-[#ff9800] tabular-nums mt-1">
-            {maceracoes.filter((m) => m.resultado === 'aprovado').length}
-          </p>
-        </div>
       </div>
 
       {actionError && (
@@ -227,42 +187,49 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         </div>
       )}
 
-      {/* Tabs + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2a2a] pb-3">
-        <div className="flex items-center gap-2">
+      {/* 2-Column Full-Width Sub-Tabs + Search */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => setSubTab('ativos')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+            className={`py-2.5 px-3 rounded-xl text-xs font-extrabold border cursor-pointer transition-all flex items-center justify-center gap-1.5 tabular-nums ${
               subTab === 'ativos'
-                ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+                ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[0_4px_14px_rgba(201,162,39,0.14)]'
                 : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
             }`}
           >
-            Em Andamento ({ativos.length})
+            <span aria-hidden="true">⏳</span>
+            <span>Em Andamento ({ativos.length})</span>
+            {prontosCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-[#25D366] text-[#0d0d0d] text-[10px] font-extrabold">
+                {prontosCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => setSubTab('historico')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+            className={`py-2.5 px-3 rounded-xl text-xs font-extrabold border cursor-pointer transition-all flex items-center justify-center gap-1.5 tabular-nums ${
               subTab === 'historico'
-                ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+                ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[0_4px_14px_rgba(201,162,39,0.14)]'
                 : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
             }`}
           >
-            Histórico ({historico.length})
+            <span aria-hidden="true">📜</span>
+            <span>Histórico ({historico.length})</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-72">
-            <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar lote, perfume, casa..."
-              className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+              placeholder="Buscar por lote, nome, inspiração, essência, base..."
+              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
             />
           </div>
 

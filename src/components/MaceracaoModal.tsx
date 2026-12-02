@@ -1,5 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronUp, Info, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Minus,
+  Plus,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CurrencyInput } from './CurrencyInput';
 import {
   BASES_MAC,
@@ -141,7 +153,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     DEFAULT_CUSTOM_INGREDIENTS
   );
 
+  const [rendimentoExpanded, setRendimentoExpanded] = useState(false);
   const [frascosExpanded, setFrascosExpanded] = useState(false);
+  const [expandedBreakdowns, setExpandedBreakdowns] = useState<Record<string, boolean>>({
+    '30': false,
+    '50': true,
+    '100': false,
+  });
   const [tamanhosCatalogo, setTamanhosCatalogo] = useState<TamanhoML[]>([]);
   const [frascosCustom, setFrascosCustom] = useState<Record<'30' | '50' | '100', string>>({
     '30': '',
@@ -168,6 +186,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   const [notaInput, setNotaInput] = useState('');
 
   const [resultado, setResultado] = useState<ResultadoMac>('');
+  const [registrarNotas, setRegistrarNotas] = useState(false);
   const [notaSimilaridade, setNotaSimilaridade] = useState(0);
   const [notaProjecao, setNotaProjecao] = useState(0);
   const [notaFixacao, setNotaFixacao] = useState(0);
@@ -287,11 +306,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         '50': editingRecord.frascosCustom?.['50'] || '',
         '100': editingRecord.frascosCustom?.['100'] || '',
       });
-      setFrascosLote({
+      const editLote = {
         '30': editingRecord.frascosLote?.['30'] || 0,
         '50': editingRecord.frascosLote?.['50'] || 0,
         '100': editingRecord.frascosLote?.['100'] || 0,
-      });
+      };
+      setFrascosLote(editLote);
+      setRendimentoExpanded(editLote['30'] > 0 || editLote['50'] > 0 || editLote['100'] > 0);
       setAbsorverSobraCusto(Boolean(editingRecord.absorverSobraCusto));
       setTipoOnde(editingRecord.tipoOnde || '');
       setLinkSite(editingRecord.linkSite || '');
@@ -301,6 +322,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setDiasTotais(String(editingRecord.diasTotais || 30));
       setNotasOlfativas(editingRecord.notasOlfativas || []);
       setResultado(editingRecord.resultado || '');
+      const hasScores =
+        (editingRecord.notaSimilaridade || 0) > 0 ||
+        (editingRecord.notaProjecao || 0) > 0 ||
+        (editingRecord.notaFixacao || 0) > 0;
+      setRegistrarNotas(hasScores);
       setNotaSimilaridade(editingRecord.notaSimilaridade || 0);
       setNotaProjecao(editingRecord.notaProjecao || 0);
       setNotaFixacao(editingRecord.notaFixacao || 0);
@@ -346,11 +372,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         '50': duplicateSource.frascosCustom?.['50'] || '',
         '100': duplicateSource.frascosCustom?.['100'] || '',
       });
-      setFrascosLote({
+      const dupLote = {
         '30': duplicateSource.frascosLote?.['30'] || 0,
         '50': duplicateSource.frascosLote?.['50'] || 0,
         '100': duplicateSource.frascosLote?.['100'] || 0,
-      });
+      };
+      setFrascosLote(dupLote);
+      setRendimentoExpanded(dupLote['30'] > 0 || dupLote['50'] > 0 || dupLote['100'] > 0);
       setAbsorverSobraCusto(Boolean(duplicateSource.absorverSobraCusto));
       setTipoOnde(duplicateSource.tipoOnde || '');
       setLinkSite(duplicateSource.linkSite || '');
@@ -360,6 +388,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setDiasTotais(String(duplicateSource.diasTotais || 30));
       setNotasOlfativas(duplicateSource.notasOlfativas || []);
       setResultado('');
+      setRegistrarNotas(false);
       setNotaSimilaridade(0);
       setNotaProjecao(0);
       setNotaFixacao(0);
@@ -400,11 +429,13 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         '50': simulatorSeed.frascosCustom?.['50'] || '',
         '100': simulatorSeed.frascosCustom?.['100'] || '',
       });
-      setFrascosLote({
+      const simLote = {
         '30': simulatorSeed.frascosLote?.['30'] || 0,
         '50': simulatorSeed.frascosLote?.['50'] || 0,
         '100': simulatorSeed.frascosLote?.['100'] || 0,
-      });
+      };
+      setFrascosLote(simLote);
+      setRendimentoExpanded(simLote['30'] > 0 || simLote['50'] > 0 || simLote['100'] > 0);
       setAbsorverSobraCusto(Boolean(simulatorSeed.absorverSobraCusto));
       setTipoOnde('');
       setLinkSite('');
@@ -414,6 +445,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setDiasTotais('30');
       setNotasOlfativas([]);
       setResultado('');
+      setRegistrarNotas(false);
       setNotaSimilaridade(0);
       setNotaProjecao(0);
       setNotaFixacao(0);
@@ -447,6 +479,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setTamanhosCatalogo(defaultTams);
     setFrascosCustom({ '30': '', '50': '', '100': '' });
     setFrascosLote({ '30': 0, '50': 0, '100': 0 });
+    setRendimentoExpanded(false);
     setAbsorverSobraCusto(false);
     setTipoOnde('');
     setLinkSite('');
@@ -456,6 +489,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setDiasTotais('30');
     setNotasOlfativas([]);
     setResultado('');
+    setRegistrarNotas(false);
     setNotaSimilaridade(0);
     setNotaProjecao(0);
     setNotaFixacao(0);
@@ -603,17 +637,28 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     });
   };
 
-  const handleMaxFrasco = (tam: TamanhoML) => {
-    if (!temAlgumFrascoCadastrado) return;
+  const getMaxFrascoFor = (tam: TamanhoML): number => {
     const volLote = previewCusto.custoLote?.volumeMl || 0;
-    if (volLote <= 0) return;
+    if (volLote <= 0) return 0;
     const outrosMl =
       (tam === 30 ? 0 : frascosLote['30'] * 30) +
       (tam === 50 ? 0 : frascosLote['50'] * 50) +
       (tam === 100 ? 0 : frascosLote['100'] * 100);
     const restante = Math.max(0, volLote - outrosMl);
-    const maxQtd = Math.floor((restante + 0.01) / tam);
+    return Math.floor((restante + 0.01) / tam);
+  };
+
+  const handleMaxFrasco = (tam: TamanhoML) => {
+    const maxQtd = getMaxFrascoFor(tam);
     setFrascosLote((prev) => ({ ...prev, [String(tam)]: maxQtd }));
+  };
+
+  const handleStepFrasco = (tam: TamanhoML, delta: number) => {
+    const key = String(tam) as '30' | '50' | '100';
+    setFrascosLote((prev) => ({
+      ...prev,
+      [key]: Math.max(0, (prev[key] || 0) + delta),
+    }));
   };
 
   const handleToggleNota = (nota: string) => {
@@ -1037,60 +1082,73 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
 
             {essenciaModoCusto === 'auto' && essenciasDisponiveis.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-8" data-field-key="essenciaInsumoKey">
-                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                    Essência Cadastrada em Insumos *
-                  </label>
-                  <select
-                    value={essenciaInsumoKey}
-                    onChange={(e) => handleSelectEssenciaInsumo(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
-                      fieldErrors.essenciaInsumoKey
-                        ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
-                        : 'border-[#3a3a3a]'
-                    }`}
-                  >
-                    <option value="">Selecione uma essência...</option>
-                    {essenciasDisponiveis.map((es) => (
-                      <option key={es.itemKey} value={es.itemKey}>
-                        {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
-                        {es.temMedida ? formatMlCost(es.custoUnit) : formatCurrency(es.custoEfetivo)}
-                        )
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.essenciaInsumoKey && (
-                    <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
-                      {fieldErrors.essenciaInsumoKey}
-                    </p>
-                  )}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-8" data-field-key="essenciaInsumoKey">
+                    <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                      Essência Cadastrada em Insumos *
+                    </label>
+                    <select
+                      value={essenciaInsumoKey}
+                      onChange={(e) => handleSelectEssenciaInsumo(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                        fieldErrors.essenciaInsumoKey
+                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                          : 'border-[#3a3a3a]'
+                      }`}
+                    >
+                      <option value="">Selecione uma essência...</option>
+                      {essenciasDisponiveis.map((es) => (
+                        <option key={es.itemKey} value={es.itemKey}>
+                          {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
+                          {es.temMedida ? formatMlCost(es.custoUnit) : formatCurrency(es.custoEfetivo)}
+                          )
+                        </option>
+                      ))}
+                    </select>
+                    {fieldErrors.essenciaInsumoKey && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.essenciaInsumoKey}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sm:col-span-4" data-field-key="casaEssencia">
+                    <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                      Casa / Origem *
+                    </label>
+                    <input
+                      type="text"
+                      list="casas-essencia-list"
+                      value={casaEssencia}
+                      onChange={(e) => {
+                        setCasaEssencia(e.target.value);
+                        clearFieldError('casaEssencia');
+                      }}
+                      placeholder="Ex.: Symrise, Atenas"
+                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
+                        fieldErrors.casaEssencia
+                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                          : 'border-[#3a3a3a]'
+                      }`}
+                    />
+                    {fieldErrors.casaEssencia && (
+                      <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
+                        {fieldErrors.casaEssencia}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="sm:col-span-4" data-field-key="casaEssencia">
-                  <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                    Casa / Origem *
-                  </label>
-                  <input
-                    type="text"
-                    list="casas-essencia-list"
-                    value={casaEssencia}
-                    onChange={(e) => {
-                      setCasaEssencia(e.target.value);
-                      clearFieldError('casaEssencia');
-                    }}
-                    placeholder="Ex.: Symrise, Atenas"
-                    className={`w-full px-3 py-2 rounded-lg border bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227] ${
-                      fieldErrors.casaEssencia
-                        ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
-                        : 'border-[#3a3a3a]'
-                    }`}
-                  />
-                  {fieldErrors.casaEssencia && (
-                    <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
-                      {fieldErrors.casaEssencia}
-                    </p>
-                  )}
-                </div>
+
+                {previewCusto.essenciaMl > 0 && (
+                  <div className="px-3.5 py-2.5 rounded-lg border border-[#25D366]/35 bg-[#111111] flex items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                      Custo Essência (R$/ml)
+                    </span>
+                    <span className="font-mono text-sm font-extrabold text-[#25D366] tabular-nums">
+                      {previewCusto.essenciaMl.toFixed(4).replace('.', ',')}
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -1197,12 +1255,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       </p>
                     )}
                   </div>
-                  <div className="sm:col-span-4 p-2.5 rounded-lg border border-[#d4af37]/30 bg-[#111111] flex flex-col justify-center sm:mt-5">
+                  <div className="sm:col-span-4 p-2.5 rounded-lg border border-[#25D366]/35 bg-[#111111] flex flex-col justify-center sm:mt-5">
                     <span className="text-[10px] uppercase tracking-wider text-[#888888] font-semibold">
-                      Custo/ml (automático)
+                      Custo Essência (R$/ml)
                     </span>
                     <span className="font-mono text-sm font-bold text-[#25D366] tabular-nums">
-                      {formatMlCost(essenciaCustoMlCalculado)}
+                      {essenciaCustoMlCalculado > 0
+                        ? essenciaCustoMlCalculado.toFixed(4).replace('.', ',')
+                        : '—'}
                     </span>
                   </div>
                 </div>
@@ -1275,7 +1335,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
           </section>
 
-          {/* 3. Concentração, Base e Rendimento */}
+          {/* 3. Concentração, Base e Rendimento do Lote */}
           <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
             <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
               3. Fórmula, Base e Rendimento do Lote
@@ -1371,25 +1431,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
             </div>
 
-            {previewCusto.custoLote && (
-              <div className="p-3.5 rounded-xl border border-[#d4af37]/35 bg-[#101010] flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <span className="text-[#999999]">Rendimento do lote: </span>
-                  <strong className="font-mono text-[#f5d97a] tabular-nums">
-                    {formatVolumeMl(previewCusto.custoLote.volumeMl)}ml
-                  </strong>
-                  <span className="text-[#999999] ml-2 tabular-nums">
-                    ({formatVolumeMl(previewCusto.custoLote.volEssLote)}ml essência +{' '}
-                    {formatVolumeMl(previewCusto.custoLote.volBaseLote)}ml base)
-                  </span>
-                </div>
-                <div className="font-mono font-bold text-[#25D366] tabular-nums">
-                  Líquido: {formatCurrency(previewCusto.custoLote.totalLiquido)}
-                </div>
-              </div>
-            )}
-
-            {/* Retractable Base Selector with Exposed Formula */}
+            {/* Retractable Base Selector matching video (00:06, 00:09–00:11) */}
             <div
               data-field-key="basePropria"
               className={`rounded-xl border bg-[#111111] overflow-hidden ${
@@ -1404,16 +1446,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     <span className="text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
                       Base Utilizada *
                     </span>
-                    <span className="text-xs font-bold text-[#f5d97a]">
-                      {baseSelecionadaDef?.nome || 'Base Própria'}
+                    <span className="text-xs font-bold text-[#25D366]">
+                      ✓ {baseSelecionadaDef?.nome || 'Base Própria'}
                     </span>
-                    {baseCostInfo.custoPorMl > 0 && (
-                      <span className="font-mono text-[11px] text-[#25D366] tabular-nums">
-                        · {formatMlCost(baseCostInfo.custoPorMl)} (1L ={' '}
-                        {formatCurrency(baseCostInfo.custoPorLitro)})
-                      </span>
-                    )}
                   </div>
+                  {baseCostInfo.custoPorMl > 0 && (
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#25D366] tabular-nums">
+                      <span>
+                        {formatMlCost(baseCostInfo.custoPorMl)} (
+                        {formatCurrency(baseCostInfo.custoPor100ml)}/100ml)
+                      </span>
+                    </div>
+                  )}
                   {formulaExpostaLinhas.length > 0 && (
                     <p className="text-xs font-mono text-[#cccccc] leading-relaxed">
                       Fórmula: {formulaExpostaLinhas.join(' · ')}
@@ -1431,7 +1475,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   onClick={() => setBaseExpanded((v) => !v)}
                   className="px-3 py-1.5 rounded-lg border border-[#c9a227]/60 bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
-                  <span>{baseExpanded ? 'Ocultar opções' : 'Alterar base'}</span>
+                  <span>{baseExpanded ? 'Fechar' : 'Trocar'}</span>
                   {baseExpanded ? (
                     <ChevronUp className="w-3.5 h-3.5" />
                   ) : (
@@ -1441,9 +1485,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
 
               {(baseExpanded || baseId === 'propria') && (
-                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#262626] space-y-3 bg-[#0e0e0e]">
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#262626] space-y-2.5 bg-[#0e0e0e]">
                   {baseExpanded && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="space-y-2">
                       {BASES_MAC.map((b) => {
                         const calc = calcularCustoBaseMac(
                           b.id,
@@ -1452,6 +1496,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                           b.id === 'propria' ? ingredientesCustom : null
                         );
                         const selected = baseId === b.id;
+                        const lines = b.detalhes
+                          .split('\n')
+                          .map((l) => l.trim())
+                          .filter(Boolean);
                         return (
                           <button
                             key={b.id}
@@ -1464,29 +1512,33 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                                 setBaseExpanded(false);
                               }
                             }}
-                            className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                            className={`w-full p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                               selected
-                                ? 'border-[#c9a227] bg-[#c9a227]/15'
+                                ? 'border-[#c9a227] bg-[#c9a227]/12'
                                 : 'border-[#2c2c2c] bg-[#151515] hover:border-[#c9a227]/50'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span
-                                className={`text-xs font-bold ${
+                                className={`text-xs sm:text-sm font-extrabold ${
                                   selected ? 'text-[#f5d97a]' : 'text-[#eeeeee]'
                                 }`}
                               >
+                                {b.id === 'propria' ? '★ ' : ''}
                                 {b.nome}
                               </span>
                               {calc.custoPorMl > 0 && (
-                                <span className="font-mono text-[11px] text-[#25D366] tabular-nums shrink-0">
-                                  {formatMlCost(calc.custoPorMl)}
+                                <span className="font-mono text-[11px] font-bold text-[#25D366] tabular-nums shrink-0">
+                                  {formatMlCost(calc.custoPorMl)} (
+                                  {formatCurrency(calc.custoPor100ml)}/100ml)
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-[#999999] mt-1 line-clamp-2">
-                              {b.detalhes.replace(/\n/g, ' · ')}
-                            </p>
+                            <div className="mt-1.5 space-y-0.5 text-[11px] text-[#999999]">
+                              {lines.map((line) => (
+                                <div key={line}>{line}</div>
+                              ))}
+                            </div>
                           </button>
                         );
                       })}
@@ -1500,7 +1552,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                               clearFieldError('baseId');
                               setBaseExpanded(false);
                             }}
-                            className="p-2.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-left cursor-pointer"
+                            className="w-full p-3 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-left cursor-pointer"
                           >
                             <span className="text-xs font-bold text-[#f5d97a]">{b.nome}</span>
                           </button>
@@ -1585,133 +1637,106 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </div>
               )}
             </div>
-          </section>
 
-          {/* 4. Envase, Frascos e Sobra (Retractable) */}
-          <section className="pt-3 border-t border-[#2c2c2c]" data-field-key="tamanhosCatalogo">
-            <div
-              className={`rounded-xl border overflow-hidden ${
-                fieldErrors.tamanhosCatalogo
-                  ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40 bg-[#141414]'
-                  : temAlgumFrascoCadastrado
-                    ? 'border-[#3a3a3a] bg-[#141414]'
-                    : 'border-[#333333] bg-[#121212]'
-              }`}
-            >
-              {/* Retractable Header */}
-              <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0 flex-1">
-                  <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
-                    4. Frascos do Lote e Custos por Tamanho{' '}
-                    {temAlgumFrascoCadastrado ? '*' : ''}
-                  </h3>
-                  {temAlgumFrascoCadastrado ? (
-                    <p
-                      className={`text-xs font-mono tabular-nums ${
-                        fieldErrors.tamanhosCatalogo
-                          ? 'text-[#ff6b6b] font-bold'
-                          : 'text-[#bbbbbb]'
-                      }`}
-                    >
-                      {fieldErrors.tamanhosCatalogo
-                        ? fieldErrors.tamanhosCatalogo
-                        : tamanhosCatalogo.length > 0
-                          ? `Selecionados: ${tamanhosCatalogo.map((t) => `${t}ml`).join(', ')}`
-                          : 'Nenhum tamanho selecionado — escolha ao menos 1 opção'}
-                      {previewCusto.volumeEnvasado > 0 &&
-                        ` · Envasado: ${formatVolumeMl(previewCusto.volumeEnvasado)}ml`}
-                    </p>
+            {/* Collapsible Rendimento do Lote & Envase matching video (00:07–00:08, 00:13–00:16) */}
+            <div className="rounded-xl border border-[#3a3a3a] bg-[#121212] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setRendimentoExpanded((v) => !v)}
+                className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#181818] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-[#f5d97a]">
+                    ⚗️ Rendimento do Lote &amp; Envase (opcional)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {previewCusto.custoLote && (
+                    <span className="font-mono text-xs font-bold text-[#25D366] tabular-nums">
+                      {formatVolumeMl(previewCusto.custoLote.volumeMl)} ml
+                    </span>
+                  )}
+                  {rendimentoExpanded ? (
+                    <ChevronUp className="w-4 h-4 text-[#c9a227]" />
                   ) : (
-                    <p className="text-xs text-[#ffb74d] flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        Nenhum frasco cadastrado em Insumos — opção desabilitada (você pode
-                        editar depois que cadastrar).
-                      </span>
-                    </p>
+                    <ChevronDown className="w-4 h-4 text-[#c9a227]" />
                   )}
                 </div>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setFrascosExpanded((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg border border-[#3a3a3a] bg-[#1a1a1a] text-xs font-bold text-[#f5d97a] hover:border-[#c9a227] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-                >
-                  <span>{frascosExpanded ? 'Recolher' : 'Configurar frascos'}</span>
-                  {frascosExpanded ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
+              {rendimentoExpanded && (
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#262626] space-y-3 bg-[#0e0e0e]">
+                  <div className="px-3 py-2 rounded-lg border border-[#c9a227]/35 bg-[#151515] text-center text-xs font-bold text-[#f5d97a]">
+                    📏 Medida total do perfume criado
+                  </div>
+
+                  {previewCusto.custoLote ? (
+                    <p className="text-xs text-[#cccccc] tabular-nums">
+                      Medida total do perfume criado:{' '}
+                      <strong className="font-mono text-[#f5d97a]">
+                        {formatVolumeMl(previewCusto.custoLote.volumeMl)} ml
+                      </strong>{' '}
+                      ={' '}
+                      <strong className="font-mono text-white">
+                        {formatVolumeMl(previewCusto.custoLote.volEssLote)} ml
+                      </strong>{' '}
+                      essência +{' '}
+                      <strong className="font-mono text-white">
+                        {formatVolumeMl(previewCusto.custoLote.volBaseLote)} ml
+                      </strong>{' '}
+                      base
+                    </p>
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-
-              {/* Retractable Body */}
-              {frascosExpanded && (
-                <div className="px-3.5 pb-4 pt-3 border-t border-[#262626] space-y-3 bg-[#101010]">
-                  {!temAlgumFrascoCadastrado && (
-                    <div className="p-3 rounded-lg border border-[#ff9800]/50 bg-[#ff9800]/10 text-xs text-[#ffb74d] flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        Como nenhum frasco foi cadastrado nos insumos ainda, esta seleção fica
-                        desabilitada. Você pode salvar esta maceração agora e editar os frascos
-                        depois que cadastrá-los.
-                      </span>
-                      {onOpenCustos && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenCustos();
-                          }}
-                          className="underline font-bold text-[#f5d97a] cursor-pointer"
-                        >
-                          Ir para Insumos → Custos
-                        </button>
-                      )}
-                    </div>
+                    <p className="text-xs text-[#999999]">
+                      Informe a concentração (%) e a quantidade do lote para calcular o
+                      rendimento.
+                    </p>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* 30 / 50 / 100 ml stepper rows with máx X */}
+                  <div className="space-y-2">
                     {([30, 50, 100] as TamanhoML[]).map((tam) => {
                       const key = String(tam) as '30' | '50' | '100';
-                      const enabled = temAlgumFrascoCadastrado && disponivelPorTam[tam];
-                      const ativo = enabled && tamanhosCatalogo.includes(tam);
-                      const breakdown = previewCusto.tamanhos[tam];
+                      const qty = frascosLote[key] || 0;
+                      const maxPossible = getMaxFrascoFor(tam);
                       return (
                         <div
                           key={tam}
-                          className={`p-3 rounded-xl border transition-colors ${
-                            !enabled
-                              ? 'bg-[#0d0d0d] border-[#262626] opacity-45 pointer-events-none'
-                              : ativo
-                                ? 'bg-[#151515] border-[#c9a227]/70'
-                                : 'bg-[#111111] border-[#2a2a2a] opacity-75'
-                          }`}
+                          className="px-3 py-2 rounded-lg border border-[#2c2c2c] bg-[#141414] flex flex-wrap items-center justify-between gap-2"
                         >
-                          <div className="flex items-center justify-between mb-2">
-                            <label className="inline-flex items-center gap-2 text-xs font-bold text-[#eeeeee] cursor-pointer">
-                              <input
-                                type="checkbox"
-                                disabled={!enabled}
-                                checked={ativo}
-                                onChange={() => handleToggleTamanho(tam)}
-                                className="accent-[#c9a227]"
-                              />
-                              <span>Frasco {tam}ml</span>
-                            </label>
-                            <span className="font-mono text-xs font-bold text-[#25D366] tabular-nums">
-                              {formatCurrency(breakdown.total)}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-xs font-bold text-[#eeeeee] tabular-nums w-12">
+                              {tam} ml
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => handleMaxFrasco(tam)}
+                              className="px-2 py-0.5 rounded bg-[#c9a227]/15 border border-[#c9a227]/50 text-[10px] font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer tabular-nums transition-colors"
+                            >
+                              máx {maxPossible}
+                            </button>
+                            {qty > 0 && (
+                              <span className="font-mono text-[11px] text-[#999999] tabular-nums">
+                                = {qty * tam} ml
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 mb-2">
-                            <span className="text-[11px] text-[#999999]">Qtd lote:</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStepFrasco(tam, -1)}
+                              disabled={qty <= 0}
+                              className="w-7 h-7 rounded-md border border-[#3a3a3a] bg-[#1a1a1a] text-[#eeeeee] hover:border-[#c9a227] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                              aria-label={`Diminuir frascos de ${tam}ml`}
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
                             <input
                               type="text"
                               inputMode="numeric"
                               placeholder="0"
-                              disabled={!enabled}
-                              value={frascosLote[key] === 0 ? '' : String(frascosLote[key])}
+                              value={qty === 0 ? '' : String(qty)}
                               onChange={(e) =>
                                 setFrascosLote((prev) => ({
                                   ...prev,
@@ -1721,60 +1746,40 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                                   ),
                                 }))
                               }
-                              className="w-16 px-2 py-1 rounded border border-[#3a3a3a] font-mono text-xs bg-[#0b0b0b] text-white disabled:opacity-50"
+                              className="w-12 h-7 text-center rounded-md border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs font-bold text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
                             />
                             <button
                               type="button"
-                              disabled={!enabled}
-                              onClick={() => handleMaxFrasco(tam)}
-                              className="px-2 py-1 rounded border border-[#c9a227]/45 bg-[#c9a227]/10 text-[10px] font-bold text-[#f5d97a] hover:bg-[#c9a227]/20 cursor-pointer disabled:opacity-40"
+                              onClick={() => handleStepFrasco(tam, 1)}
+                              className="w-7 h-7 rounded-md border border-[#3a3a3a] bg-[#1a1a1a] text-[#eeeeee] hover:border-[#c9a227] flex items-center justify-center cursor-pointer"
+                              aria-label={`Aumentar frascos de ${tam}ml`}
                             >
-                              Máx
+                              <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
-
-                          {frascosDisponiveis.length > 0 && (
-                            <select
-                              disabled={!enabled}
-                              value={frascosCustom[key]}
-                              onChange={(e) =>
-                                setFrascosCustom((prev) => ({
-                                  ...prev,
-                                  [key]: e.target.value,
-                                }))
-                              }
-                              className="w-full px-2 py-1 rounded border border-[#333333] text-[11px] text-[#cccccc] bg-[#161616] disabled:opacity-50"
-                            >
-                              <option value="">Frasco padrão ({tam}ml)</option>
-                              {frascosDisponiveis.map((f) => (
-                                <option key={f.itemKey} value={f.itemKey}>
-                                  {f.nome} ({formatCurrency(f.custoUnit)}/un)
-                                </option>
-                              ))}
-                            </select>
-                          )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {temAlgumFrascoCadastrado &&
-                    previewCusto.custoLote &&
-                    previewCusto.volumeEnvasado > 0 && (
-                      <div className="p-3 rounded-xl border border-[#2c2c2c] bg-[#151515] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  {/* Live Envasado / Sobra summary + Green Toggle */}
+                  {previewCusto.custoLote && (
+                    <div className="space-y-2 pt-1">
+                      <div className="text-xs text-[#bbbbbb] space-y-0.5 tabular-nums">
                         <div>
-                          <span className="text-[#999999]">Envasado: </span>
+                          Envasado:{' '}
                           <strong className="font-mono text-white">
-                            {formatVolumeMl(previewCusto.volumeEnvasado)}ml
+                            {formatVolumeMl(previewCusto.volumeEnvasado)} ml
                           </strong>
-                          <span className="mx-2 text-[#555555]">·</span>
-                          <span className="text-[#999999]">Sobra: </span>
+                        </div>
+                        <div>
+                          Sobra p/ amostras:{' '}
                           <strong
                             className={`font-mono ${
                               previewCusto.sobraMl < 0 ? 'text-[#ff6b6b]' : 'text-[#f5d97a]'
                             }`}
                           >
-                            {formatVolumeMl(previewCusto.sobraMl)}ml
+                            {formatVolumeMl(previewCusto.sobraMl)} ml
                           </strong>
                           {previewCusto.custoSobra > 0 && (
                             <span className="text-[#999999] ml-1">
@@ -1782,31 +1787,38 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                             </span>
                           )}
                         </div>
-                        <label className="inline-flex items-center gap-2 cursor-pointer text-[#25D366] font-semibold">
-                          <input
-                            type="checkbox"
-                            checked={absorverSobraCusto}
-                            onChange={(e) => setAbsorverSobraCusto(e.target.checked)}
-                            className="accent-[#25D366]"
-                          />
-                          <span>Jogar sobra do líquido no custo dos frascos</span>
-                        </label>
                       </div>
-                    )}
 
-                  {temAlgumFrascoCadastrado && previewCusto.faltas.length > 0 && (
-                    <div className="p-3 rounded-lg border border-[#ff9800]/45 bg-[#ff9800]/10 text-xs text-[#ffb74d] flex flex-wrap items-center justify-between gap-2">
-                      <span>Itens sem preço: {previewCusto.faltas.join(' · ')}</span>
-                      {onOpenCustos && (
+                      {previewCusto.sobraMl > 0.01 && previewCusto.volumeEnvasado > 0 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenCustos();
-                          }}
-                          className="underline font-bold text-[#f5d97a] cursor-pointer"
+                          onClick={() => setAbsorverSobraCusto((v) => !v)}
+                          className={`w-full p-2.5 rounded-lg border text-left text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
+                            absorverSobraCusto
+                              ? 'border-[#25D366]/70 bg-[#25D366]/15 text-[#7ef3a8]'
+                              : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:border-[#25D366]/50'
+                          }`}
                         >
-                          Configurar em Insumos → Custos
+                          <span
+                            className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${
+                              absorverSobraCusto
+                                ? 'bg-[#25D366] text-[#0d0d0d]'
+                                : 'border border-[#555555]'
+                            }`}
+                          >
+                            {absorverSobraCusto && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                          <span className="tabular-nums">
+                            {absorverSobraCusto
+                              ? `Sobra de ${formatVolumeMl(previewCusto.sobraMl)} ml (${formatCurrency(
+                                  previewCusto.custoSobra
+                                )}) inclusa no custo dos frascos — toque para desativar`
+                              : `Jogar sobra de ${formatVolumeMl(
+                                  previewCusto.sobraMl
+                                )} ml (${formatCurrency(
+                                  previewCusto.custoSobra
+                                )}) no custo dos frascos — toque para ativar`}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -1816,12 +1828,307 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             </div>
           </section>
 
-          {/* 5. Cronograma de Maceração */}
+          {/* 4. Frascos do Lote & Custo Estimado por Tamanho (Retractable, matching video 00:17–00:22) */}
+          <section className="pt-3 border-t border-[#2c2c2c]" data-field-key="tamanhosCatalogo">
+            <div
+              className={`rounded-xl border overflow-hidden ${
+                fieldErrors.tamanhosCatalogo
+                  ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40 bg-[#141414]'
+                  : 'border-[#c9a227]/45 bg-[#141414]'
+              }`}
+            >
+              {/* Header */}
+              <div className="p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
+                      4. Frascos do Lote e Custo Estimado{' '}
+                      {temAlgumFrascoCadastrado ? '*' : ''}
+                    </h3>
+                    {baseCostInfo.custoPorMl > 0 && (
+                      <p className="font-mono text-[11px] text-[#25D366] tabular-nums mt-0.5">
+                        Base: {formatMlCost(baseCostInfo.custoPorMl)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {!temAlgumFrascoCadastrado ? (
+                  <p className="text-xs text-[#ffb74d] flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Nenhum frasco cadastrado em Insumos — opção desabilitada (você pode
+                      editar depois que cadastrar).
+                    </span>
+                  </p>
+                ) : (
+                  <div className="rounded-lg border border-[#2f2f2f] bg-[#101010] px-3 py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span
+                        className={`block text-xs font-bold ${
+                          fieldErrors.tamanhosCatalogo
+                            ? 'text-[#ff6b6b]'
+                            : tamanhosCatalogo.length > 0
+                              ? 'text-[#25D366]'
+                              : 'text-[#cccccc]'
+                        }`}
+                      >
+                        {fieldErrors.tamanhosCatalogo
+                          ? fieldErrors.tamanhosCatalogo
+                          : tamanhosCatalogo.length > 0
+                            ? `✓ Tamanhos no lote: ${tamanhosCatalogo.map((t) => `${t} ml`).join(', ')}`
+                            : 'Nenhum tamanho selecionado — escolha ao menos 1 opção'}
+                      </span>
+                      <span className="block text-[10px] text-[#888888] mt-0.5">
+                        Pode marcar mais de um tamanho
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setFrascosExpanded((v) => !v)}
+                      className="px-3 py-1 rounded-md border border-[#c9a227]/50 bg-[#c9a227]/12 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <span>{frascosExpanded ? 'Fechar' : 'Alterar'}</span>
+                      {frascosExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Expanded Size Selector Rows (matching 00:20) */}
+                {frascosExpanded && (
+                  <div className="space-y-2 pt-1">
+                    {!temAlgumFrascoCadastrado && onOpenCustos && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenCustos();
+                        }}
+                        className="underline text-xs font-bold text-[#f5d97a] cursor-pointer"
+                      >
+                        Ir para Insumos → Custos de Bases & Frascos
+                      </button>
+                    )}
+
+                    {([30, 50, 100] as TamanhoML[]).map((tam) => {
+                      const enabled = temAlgumFrascoCadastrado && disponivelPorTam[tam];
+                      const ativo = enabled && tamanhosCatalogo.includes(tam);
+                      const breakdown = previewCusto.tamanhos[tam];
+                      return (
+                        <label
+                          key={tam}
+                          className={`px-3 py-2.5 rounded-lg border flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                            !enabled
+                              ? 'bg-[#0d0d0d] border-[#262626] opacity-45 pointer-events-none'
+                              : ativo
+                                ? 'bg-[#171717] border-[#c9a227]/75'
+                                : 'bg-[#111111] border-[#2c2c2c] hover:border-[#c9a227]/45'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2.5 text-xs font-bold text-[#eeeeee]">
+                            <input
+                              type="checkbox"
+                              disabled={!enabled}
+                              checked={ativo}
+                              onChange={() => handleToggleTamanho(tam)}
+                              className="accent-[#c9a227] w-4 h-4"
+                            />
+                            <span>{tam} ml</span>
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
+                            {formatCurrency(breakdown.total)}
+                          </span>
+                        </label>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => setFrascosExpanded(false)}
+                      className="w-full py-2 rounded-lg border border-[#c9a227]/45 bg-[#c9a227]/12 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227]/20 cursor-pointer"
+                    >
+                      ✓ Concluir (
+                      {tamanhosCatalogo.length > 0
+                        ? tamanhosCatalogo.map((t) => `${t} ml`).join(', ')
+                        : '0 selecionado'}
+                      )
+                    </button>
+                  </div>
+                )}
+
+                {/* Liquid Batch Summary Line (matching 00:18 / 00:21) */}
+                {temAlgumFrascoCadastrado && previewCusto.custoLote && (
+                  <p className="text-[11px] text-[#bbbbbb] tabular-nums leading-relaxed">
+                    Custo líquido deste lote ({formatVolumeMl(previewCusto.custoLote.volumeMl)}ml):{' '}
+                    <strong className="font-mono text-white">
+                      {formatCurrency(previewCusto.custoLote.totalLiquido)}
+                    </strong>{' '}
+                    ({formatVolumeMl(previewCusto.custoLote.volEssLote)}ml ess. +{' '}
+                    {formatVolumeMl(previewCusto.custoLote.volBaseLote)}ml base)
+                    {previewCusto.sobraRateadaAtiva && (
+                      <span className="text-[#25D366]">
+                        {' '}
+                        · sobra rateada em {formatVolumeMl(previewCusto.volumeEnvasado)}ml
+                      </span>
+                    )}
+                  </p>
+                )}
+
+                {/* Expandable Per-Size Itemized Breakdown Cards (matching 00:21–00:22) */}
+                {temAlgumFrascoCadastrado && tamanhosCatalogo.length > 0 && (
+                  <div className="space-y-2">
+                    {tamanhosCatalogo.map((tam) => {
+                      const key = String(tam) as '30' | '50' | '100';
+                      const breakdown = previewCusto.tamanhos[tam];
+                      const isOpen = Boolean(expandedBreakdowns[key]);
+                      return (
+                        <div
+                          key={tam}
+                          className="rounded-lg border border-[#2f2f2f] bg-[#101010] overflow-hidden"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedBreakdowns((prev) => ({ ...prev, [key]: !prev[key] }))
+                            }
+                            className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#171717] transition-colors cursor-pointer"
+                          >
+                            <span className="text-xs font-extrabold text-[#f5d97a] inline-flex items-center gap-1.5">
+                              <span>{tam} ML</span>
+                              <Check className="w-3.5 h-3.5 text-[#25D366]" />
+                            </span>
+                            <span className="inline-flex items-center gap-2 font-mono text-sm font-extrabold text-[#25D366] tabular-nums">
+                              <span>{formatCurrency(breakdown.total)}</span>
+                              {isOpen ? (
+                                <ChevronUp className="w-3.5 h-3.5 text-[#999999]" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5 text-[#999999]" />
+                              )}
+                            </span>
+                          </button>
+
+                          {isOpen && (
+                            <div className="px-3 pb-3 pt-2 border-t border-[#222222] space-y-1.5 text-xs">
+                              <div className="flex justify-between text-[#cccccc]">
+                                <span>Essência ({formatVolumeMl(breakdown.volEss)}ml)</span>
+                                <span className="font-mono tabular-nums">
+                                  {formatCurrency(breakdown.custoEss)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-[#cccccc]">
+                                <span>Base ({formatVolumeMl(breakdown.volBase)}ml)</span>
+                                <span className="font-mono tabular-nums">
+                                  {formatCurrency(breakdown.custoBase)}
+                                </span>
+                              </div>
+                              {breakdown.custoRateioSobra > 0 && (
+                                <div className="flex justify-between text-[#25D366] font-semibold">
+                                  <span>+ Rateio sobra</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(breakdown.custoRateioSobra)}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex justify-between text-[#cccccc]">
+                                <span>Frasco {tam}ml</span>
+                                <span className="font-mono tabular-nums">
+                                  {formatCurrency(breakdown.custoFrasco)}
+                                </span>
+                              </div>
+                              {breakdown.custoCaixa > 0 && (
+                                <div className="flex justify-between text-[#cccccc]">
+                                  <span>Caixa</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(breakdown.custoCaixa)}
+                                  </span>
+                                </div>
+                              )}
+                              {breakdown.custoEtiqueta > 0 && (
+                                <div className="flex justify-between text-[#cccccc]">
+                                  <span>Etiqueta</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(breakdown.custoEtiqueta)}
+                                  </span>
+                                </div>
+                              )}
+                              {breakdown.custoSacola > 0 && (
+                                <div className="flex justify-between text-[#cccccc]">
+                                  <span>Sacola</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(breakdown.custoSacola)}
+                                  </span>
+                                </div>
+                              )}
+                              {breakdown.extras.map((ex) => (
+                                <div key={ex.itemKey} className="flex justify-between text-[#cccccc]">
+                                  <span>{ex.nome}</span>
+                                  <span className="font-mono tabular-nums">
+                                    {formatCurrency(ex.custoUn)}
+                                  </span>
+                                </div>
+                              ))}
+
+                              {frascosDisponiveis.length > 0 && (
+                                <div className="pt-1.5">
+                                  <select
+                                    value={frascosCustom[key]}
+                                    onChange={(e) =>
+                                      setFrascosCustom((prev) => ({
+                                        ...prev,
+                                        [key]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full px-2.5 py-1.5 rounded-md border border-[#333333] text-[11px] text-[#cccccc] bg-[#161616]"
+                                  >
+                                    <option value="">Vidro padrão ({tam}ml)</option>
+                                    {frascosDisponiveis.map((f) => (
+                                      <option key={f.itemKey} value={f.itemKey}>
+                                        {f.nome} ({formatCurrency(f.custoUnit)}/un)
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {temAlgumFrascoCadastrado && previewCusto.faltas.length > 0 && (
+                  <div className="p-2.5 rounded-lg border border-[#ff9800]/45 bg-[#ff9800]/10 text-xs text-[#ffb74d] flex flex-wrap items-center justify-between gap-2">
+                    <span>Itens sem preço: {previewCusto.faltas.join(' · ')}</span>
+                    {onOpenCustos && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenCustos();
+                        }}
+                        className="underline font-bold text-[#f5d97a] cursor-pointer"
+                      >
+                        Configurar em Insumos → Custos
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. Controle de Maceração (matching video 00:23) */}
           <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
             <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
-              5. Cronograma e Pirâmide / Notas Olfativas
+              5. Controle de Maceração
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
               <div data-field-key="dataInicio">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Data de Início *
@@ -1847,7 +2154,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
               <div data-field-key="diasTotais">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                  Meta de Dias (Maceração) *
+                  Dias de Maceração *
                 </label>
                 <input
                   type="text"
@@ -1871,12 +2178,28 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   </p>
                 )}
               </div>
-              <div className="p-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex flex-col justify-center sm:mt-5">
-                <span className="text-[11px] text-[#999999]">Previsão de Término</span>
-                <span className="font-mono text-sm font-bold text-[#f5d97a]">
-                  {dataFinalPreview.formatted}
+            </div>
+
+            <div className="px-3.5 py-2.5 rounded-lg border border-[#d4af37]/35 bg-[#101010] flex items-center justify-between text-xs">
+              <span className="text-[#bbbbbb]">📅 Data Final Prevista:</span>
+              <span className="font-mono text-sm font-extrabold text-[#f5d97a] tabular-nums">
+                {dataFinalPreview.formatted}
+              </span>
+            </div>
+          </section>
+
+          {/* 6. Notas Olfativas, Avaliação & Feedback (Opcional) (matching video 00:24–00:26) */}
+          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
+                6. Notas Olfativas, Avaliação &amp; Feedback (Opcional)
+              </h3>
+              {notaMediaCalc > 0 && (
+                <span className="font-mono text-xs font-bold text-[#f5d97a] inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#c9a227]" />
+                  Média: {notaMediaCalc.toFixed(1)}/10
                 </span>
-              </div>
+              )}
             </div>
 
             <div>
@@ -1925,90 +2248,125 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       handleAddNotaCustom();
                     }
                   }}
-                  placeholder="Adicionar outra nota olfativa..."
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white"
+                  placeholder="Adicionar nota personalizada"
+                  className="flex-1 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white"
                 />
                 <button
                   type="button"
                   onClick={handleAddNotaCustom}
-                  className="px-3 py-1.5 rounded-lg border border-[#c9a227]/50 bg-[#151515] text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227]/15 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg border border-[#c9a227]/50 bg-[#151515] text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227]/15 cursor-pointer whitespace-nowrap"
                 >
-                  Adicionar
+                  + Add
                 </button>
               </div>
             </div>
-          </section>
 
-          {/* 6. Avaliação / Feedback */}
-          <section className="space-y-3 pt-3 border-t border-[#2c2c2c]">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
-                6. Avaliação & Impressões (opcional)
-              </h3>
-              {notaMediaCalc > 0 && (
-                <span className="font-mono text-xs font-bold text-[#f5d97a] inline-flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#c9a227]" />
-                  Média: {notaMediaCalc.toFixed(1)}/10
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1.5">
+                Resultado do Lote (Opcional)
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: '', label: '⏳ Em Teste' },
+                    { id: 'aprovado', label: '✅ Aprovado' },
+                    { id: 'reprovado', label: '❌ Reprovado' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setResultado(opt.id)}
+                    className={`py-2 px-2 rounded-lg border text-xs font-bold text-center cursor-pointer transition-colors ${
+                      resultado === opt.id
+                        ? opt.id === 'aprovado'
+                          ? 'border-[#25D366] bg-[#25D366]/15 text-[#25D366]'
+                          : opt.id === 'reprovado'
+                            ? 'border-[#c94a4a] bg-[#c94a4a]/15 text-[#ff6b6b]'
+                            : 'border-[#c9a227] bg-[#c9a227]/20 text-[#f5d97a]'
+                        : 'border-[#333333] bg-[#111111] text-[#aaaaaa] hover:border-[#c9a227]/50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Expandable Formula Rating Toggle matching video (00:25) */}
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setRegistrarNotas((v) => !v)}
+                className={`w-full px-3 py-2.5 rounded-lg border text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
+                  registrarNotas
+                    ? 'border-[#c9a227] bg-[#c9a227]/12 text-[#f5d97a]'
+                    : 'border-[#333333] bg-[#111111] text-[#cccccc] hover:border-[#c9a227]/50'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${
+                    registrarNotas
+                      ? 'bg-[#c9a227] text-[#0d0d0d]'
+                      : 'border border-[#555555]'
+                  }`}
+                >
+                  {registrarNotas && <Check className="w-3 h-3 stroke-[3]" />}
                 </span>
+                <Star className="w-3.5 h-3.5 text-[#f5d97a] shrink-0" />
+                <span>
+                  Registrar notas da fórmula (Similaridade, Projeção e Fixação de 1 a 10)
+                </span>
+              </button>
+
+              {registrarNotas && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { label: 'Similaridade', value: notaSimilaridade, setter: setNotaSimilaridade },
+                    { label: 'Projeção', value: notaProjecao, setter: setNotaProjecao },
+                    { label: 'Fixação', value: notaFixacao, setter: setNotaFixacao },
+                  ].map((s) => (
+                    <div
+                      key={s.label}
+                      className="p-2.5 rounded-lg border border-[#2c2c2c] bg-[#111111]"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-[#aaaaaa]">{s.label}</span>
+                        <span className="font-mono font-bold text-[#f5d97a]">
+                          {s.value}/10
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={10}
+                        step={1}
+                        value={s.value}
+                        onChange={(e) => s.setter(Number(e.target.value))}
+                        className="w-full accent-[#c9a227]"
+                      />
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { label: 'Similaridade', value: notaSimilaridade, setter: setNotaSimilaridade },
-                { label: 'Projeção', value: notaProjecao, setter: setNotaProjecao },
-                { label: 'Fixação', value: notaFixacao, setter: setNotaFixacao },
-              ].map((s) => (
-                <div key={s.label} className="p-2.5 rounded-lg border border-[#2c2c2c] bg-[#111111]">
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-[#aaaaaa]">{s.label}</span>
-                    <span className="font-mono font-bold text-[#f5d97a]">{s.value}/10</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={s.value}
-                    onChange={(e) => s.setter(Number(e.target.value))}
-                    className="w-full accent-[#c9a227]"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div className="sm:col-span-4">
-                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                  Veredito
-                </label>
-                <select
-                  value={resultado}
-                  onChange={(e) => setResultado(e.target.value as ResultadoMac)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white"
-                >
-                  <option value="">Em avaliação</option>
-                  <option value="aprovado">Aprovado</option>
-                  <option value="reprovado">Reprovado / Ajustar</option>
-                </select>
-              </div>
-              <div className="sm:col-span-8">
-                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                  Observações da formulação
-                </label>
-                <textarea
-                  rows={2}
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                  placeholder="Notas sobre saída, corpo, cor do líquido ou ajustes futuros..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white"
-                />
-              </div>
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                Feedback / Anotações da Fórmula (Opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={feedback}
+                onChange={(e) => setFeedback(e.target.value)}
+                placeholder="Anotações sobre evolução, cheiro na saída, rendimento, ajustes para o próximo lote..."
+                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
+              />
             </div>
           </section>
         </form>
 
-        {/* Footer */}
+        {/* Footer matching video full-width gold button */}
         <div className="border-t border-[#d4af37]/25 bg-[#151515] shrink-0">
           {error && (
             <div className="px-5 sm:px-7 pt-3 pb-0">
@@ -2018,11 +2376,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </div>
             </div>
           )}
-          <div className="px-5 sm:px-7 py-4 flex items-center justify-end gap-3">
+          <div className="px-5 sm:px-7 py-3.5 flex items-center gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full border border-[#555555] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[#444444] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer shrink-0"
             >
               Cancelar
             </button>
@@ -2030,7 +2388,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               type="button"
               onClick={() => void handleSubmit()}
               disabled={saving}
-              className="px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
+              className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs sm:text-sm font-extrabold hover:brightness-105 disabled:opacity-60 cursor-pointer"
             >
               {saving
                 ? 'Salvando...'
