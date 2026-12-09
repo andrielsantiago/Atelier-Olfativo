@@ -75,7 +75,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
           <button
             type="button"
             onClick={onExitShare}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Acessar a Bancada Olfativa
@@ -111,7 +111,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
           <button
             type="button"
             onClick={onExitShare}
-            className="px-4 py-2 rounded-full border border-[#c9a227]/60 bg-[#c9a227]/12 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-xl border border-[#c9a227]/60 bg-[#c9a227]/12 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Ir para minha Bancada

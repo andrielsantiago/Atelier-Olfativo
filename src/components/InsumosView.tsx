@@ -287,7 +287,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         <button
           type="button"
           onClick={onNewCompra}
-          className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Nova Compra
@@ -299,9 +299,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         <button
           type="button"
           onClick={() => onChangeSubTab('compras')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 ${
             activeSubTab === 'compras'
-              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
           }`}
         >
@@ -311,9 +311,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         <button
           type="button"
           onClick={() => onChangeSubTab('custos')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`px-4 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 ${
             activeSubTab === 'custos'
-              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a]'
+              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
           }`}
         >
@@ -388,9 +388,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setPeriodo(p.id)}
-                    className={`px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-150 ${
                       periodo === p.id
-                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
                         : 'bg-[#151515] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                     }`}
                   >
@@ -407,14 +407,14 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Buscar item ou fornecedor..."
-                    className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleExportCsv}
                   disabled={comprasFiltradas.length === 0}
-                  className="px-3 py-2 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/10 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-3.5 py-2 rounded-xl border border-[#4a90e2] bg-[#4a90e2]/10 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
                 >
                   <Download className="w-3.5 h-3.5" />
                   CSV
@@ -427,7 +427,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCategoriaFiltro('todas')}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-150 ${
                   categoriaFiltro === 'todas'
                     ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
                     : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
@@ -442,7 +442,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoriaFiltro(cat.id)}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-mono tabular-nums cursor-pointer transition-all duration-150 ${
                       categoriaFiltro === cat.id
                         ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227] font-bold'
                         : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
@@ -473,7 +473,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
               <button
                 type="button"
                 onClick={onNewCompra}
-                className="mt-2 px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold cursor-pointer"
+                className="mt-2 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 transition-all duration-150 cursor-pointer"
               >
                 Registrar primeira compra
               </button>
@@ -488,6 +488,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     ? total / subtotalItens
                     : 1;
                 const extLink = safeExternalUrl(c.link);
+                const cleanWhatsapp = String(c.whatsapp || '').replace(/\D/g, '');
                 const pgtoTexto = textoPagamentoCompra(c);
 
                 return (
@@ -501,7 +502,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           {formatPtBrDateUTC(c.dataCompra)}
                           {pgtoTexto ? ` · ${pgtoTexto}` : ''}
                         </p>
-                        <div className="flex items-center gap-2 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-2.5 mt-0.5">
                           <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
                             {c.fornecedor}
                           </h2>
@@ -510,9 +511,19 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                               href={extLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs text-[#7bb4f5] hover:underline inline-flex items-center gap-0.5"
+                              className="text-xs font-semibold text-[#7bb4f5] hover:underline inline-flex items-center gap-0.5"
                             >
-                              Link <ExternalLink className="w-3 h-3" />
+                              Site <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {cleanWhatsapp && (
+                            <a
+                              href={`https://wa.me/${cleanWhatsapp.startsWith('55') ? cleanWhatsapp : `55${cleanWhatsapp}`}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-[#25D366] hover:underline inline-flex items-center gap-0.5"
+                            >
+                              WhatsApp <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
@@ -587,7 +598,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onEditCompra(c)}
-                          className="px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           Editar
@@ -595,7 +606,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRepeatCompra(c)}
-                          className="px-3 py-1.5 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="px-3.5 py-2 rounded-xl border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
                         >
                           <Repeat className="w-3.5 h-3.5" />
                           Repetir Compra
@@ -667,7 +678,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 type="button"
                 onClick={handleSaveCostConfig}
                 disabled={savingConfig || !dirtyConfig}
-                className="px-5 py-2 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-45 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 disabled:opacity-45 transition-all duration-150 cursor-pointer"
               >
                 {savingConfig
                   ? 'Salvando...'

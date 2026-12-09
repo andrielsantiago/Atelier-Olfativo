@@ -185,7 +185,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
         <button
           type="button"
           onClick={handleEnviarParaMaceracao}
-          className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>Usar em Nova Maceração</span>
           <ArrowRight className="w-4 h-4" />
@@ -202,7 +202,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           <button
             type="button"
             onClick={onGoToCustos}
-            className="px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#151515] text-[#f5d97a] font-bold hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
+            className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#151515] text-[#f5d97a] font-semibold hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all duration-150"
           >
             Configurar em Insumos → Custos
           </button>
@@ -305,9 +305,9 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                     key={pct}
                     type="button"
                     onClick={() => setConcentracao(pct)}
-                    className={`px-2.5 py-2 rounded-lg border font-mono text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3 py-2 rounded-xl border font-mono text-xs font-semibold cursor-pointer transition-all duration-150 ${
                       concentracao === pct
-                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                        ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
                         : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                     }`}
                   >
@@ -397,7 +397,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleMaxFrasco(tam)}
-                      className="px-2 py-0.5 rounded border border-[#c9a227]/60 bg-[#c9a227]/15 text-[10px] font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-lg border border-[#c9a227]/60 bg-[#c9a227]/15 text-[10px] font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all duration-150"
                     >
                       Máx
                     </button>

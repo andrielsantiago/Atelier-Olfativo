@@ -107,7 +107,7 @@ export const AuthView: React.FC = () => {
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full py-3.5 px-5 rounded-full bg-white text-[#222222] text-sm font-bold hover:bg-[#eeeeee] transition-transform active:scale-[0.99] flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
+            className="w-full py-3.5 px-5 rounded-xl bg-white text-[#222222] text-sm font-bold shadow-[0_6px_18px_rgba(255,255,255,0.08)] hover:bg-[#eeeeee] transition-all duration-150 flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path

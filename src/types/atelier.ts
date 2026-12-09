@@ -22,6 +22,7 @@ export interface InsumoCompra {
   fornecedor: string;
   dataCompra: string; // YYYY-MM-DD or ISO
   link: string;
+  whatsapp?: string;
   itens: InsumoCompraItem[];
   frete: number;
   desconto: number;

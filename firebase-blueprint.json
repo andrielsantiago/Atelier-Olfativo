@@ -33,6 +33,7 @@
         "fornecedor": { "type": "string", "maxLength": 120 },
         "dataCompra": { "type": "string", "format": "date-time" },
         "link": { "type": "string", "maxLength": 400 },
+        "whatsapp": { "type": "string", "maxLength": 20 },
         "itens": { "type": "array" },
         "frete": { "type": "number" },
         "desconto": { "type": "number" },

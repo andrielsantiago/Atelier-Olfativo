@@ -77,7 +77,7 @@ service cloud.firestore {
           'nome', 'categoria', 'quantidade', 'obs', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'fornecedor', 'dataCompra', 'link', 'itens',
+          'ownerId', 'fornecedor', 'dataCompra', 'link', 'whatsapp', 'itens',
           'frete', 'desconto', 'subtotalItens', 'valor',
           'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
           'nome', 'categoria', 'quantidade', 'obs', 'createdAt', 'updatedAt'
@@ -88,6 +88,7 @@ service cloud.firestore {
         && isValidStr(data.fornecedor, 0, 120)
         && data.dataCompra is timestamp
         && isValidStr(data.link, 0, 400)
+        && (!('whatsapp' in data) || isValidStr(data.whatsapp, 0, 20))
         && data.itens is list
         && data.itens.size() >= 1
         && data.itens.size() <= 30
@@ -364,7 +365,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'fornecedor', 'dataCompra', 'link', 'itens',
+            'fornecedor', 'dataCompra', 'link', 'whatsapp', 'itens',
             'frete', 'desconto', 'subtotalItens', 'valor',
             'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
             'nome', 'categoria', 'quantidade', 'obs', 'updatedAt'

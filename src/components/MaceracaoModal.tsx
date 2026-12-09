@@ -987,9 +987,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         setGenero(g.id);
                         clearFieldError('genero');
                       }}
-                      className={`py-2 px-1.5 rounded-lg border text-[11px] sm:text-xs font-bold text-center leading-tight cursor-pointer transition-colors ${
+                      className={`py-2 px-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold text-center leading-tight cursor-pointer transition-all duration-150 ${
                         genero === g.id
-                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                           : 'bg-[#111111] text-[#aaaaaa] border-[#333333] hover:border-[#c9a227]/60'
                       }`}
                     >
@@ -1021,9 +1021,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         setManipulado(m.id);
                         clearFieldError('manipulado');
                       }}
-                      className={`py-2 px-2 rounded-lg border text-[11px] sm:text-xs font-bold text-center leading-tight cursor-pointer transition-colors ${
+                      className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold text-center leading-tight cursor-pointer transition-all duration-150 ${
                         manipulado === m.id
-                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227]'
+                          ? 'bg-[#c9a227]/20 text-[#f5d97a] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                           : 'bg-[#111111] text-[#aaaaaa] border-[#333333] hover:border-[#c9a227]/60'
                       }`}
                     >
@@ -2380,7 +2380,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-[#444444] text-xs font-bold text-[#bbbbbb] hover:text-white cursor-pointer shrink-0"
+              className="px-4 py-2.5 rounded-xl border border-[#444444] text-xs font-semibold text-[#bbbbbb] hover:text-white transition-all duration-150 cursor-pointer shrink-0"
             >
               Cancelar
             </button>
@@ -2388,7 +2388,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               type="button"
               onClick={() => void handleSubmit()}
               disabled={saving}
-              className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs sm:text-sm font-extrabold hover:brightness-105 disabled:opacity-60 cursor-pointer"
+              className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs sm:text-sm font-bold shadow-[0_6px_18px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 disabled:opacity-60 transition-all duration-150 cursor-pointer"
             >
               {saving
                 ? 'Salvando...'

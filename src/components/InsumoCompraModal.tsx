@@ -51,7 +51,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
   const [dataCompra, setDataCompra] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
+  const [canalCompra, setCanalCompra] = useState<'' | 'site' | 'whatsapp' | 'ambos'>('');
   const [link, setLink] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [itens, setItens] = useState<InsumoCompraItem[]>([emptyItem()]);
   const [frete, setFrete] = useState(0);
   const [desconto, setDesconto] = useState(0);
@@ -84,7 +86,19 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
           ? src.dataCompra || new Date().toISOString().slice(0, 10)
           : new Date().toISOString().slice(0, 10)
       );
+      const hasLink = Boolean(src.link && src.link.trim());
+      const hasWhatsapp = Boolean(src.whatsapp && src.whatsapp.trim());
+      setCanalCompra(
+        hasLink && hasWhatsapp
+          ? 'ambos'
+          : hasWhatsapp
+            ? 'whatsapp'
+            : hasLink
+              ? 'site'
+              : ''
+      );
       setLink(src.link || '');
+      setWhatsapp(src.whatsapp || '');
       setItens(normalizarItensCompra(src).map((it) => ({ ...it })));
       setFrete(Number(src.frete || 0));
       setDesconto(Number(src.desconto || 0));
@@ -100,7 +114,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
 
     setFornecedor('');
     setDataCompra(new Date().toISOString().slice(0, 10));
+    setCanalCompra('');
     setLink('');
+    setWhatsapp('');
     setItens([emptyItem()]);
     setFrete(0);
     setDesconto(0);
@@ -148,7 +164,12 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
         {
           fornecedor: fornecedor.trim() || 'Fornecedor não informado',
           dataCompra,
-          link: link.trim(),
+          link:
+            canalCompra === 'site' || canalCompra === 'ambos' ? link.trim() : '',
+          whatsapp:
+            canalCompra === 'whatsapp' || canalCompra === 'ambos'
+              ? whatsapp.replace(/\D/g, '').slice(0, 20)
+              : '',
           itens: validItens,
           frete,
           desconto,
@@ -214,7 +235,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
 
           {/* Fornecedor & Data */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-5">
+            <div className="sm:col-span-7">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Fornecedor / Loja
               </label>
@@ -224,7 +245,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 value={fornecedor}
                 onChange={(e) => setFornecedor(e.target.value)}
                 placeholder="Ex.: Império das Essências"
-                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+                className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
               />
               <datalist id="fornecedores-insumo-list">
                 {fornecedoresExistentes.map((f) => (
@@ -232,7 +253,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 ))}
               </datalist>
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-5">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Data da Compra
               </label>
@@ -240,21 +261,73 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 type="date"
                 value={dataCompra}
                 onChange={(e) => setDataCompra(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
+                className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227]"
               />
             </div>
+          </div>
+
+          {/* Canal da Compra (Site / WhatsApp) */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-4">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                Link do pedido (opcional)
+                Canal da compra (opcional)
               </label>
-              <input
-                type="text"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
-              />
+              <select
+                value={canalCompra}
+                onChange={(e) =>
+                  setCanalCompra(
+                    e.target.value as '' | 'site' | 'whatsapp' | 'ambos'
+                  )
+                }
+                className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
+              >
+                <option value="">Não informado</option>
+                <option value="site">Site / Loja Online</option>
+                <option value="whatsapp">WhatsApp / Vendedor</option>
+                <option value="ambos">Site e WhatsApp</option>
+              </select>
             </div>
+
+            {(canalCompra === 'site' || canalCompra === 'ambos') && (
+              <div
+                className={
+                  canalCompra === 'ambos' ? 'sm:col-span-4' : 'sm:col-span-8'
+                }
+              >
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  Link do site / pedido
+                </label>
+                <input
+                  type="text"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+                />
+              </div>
+            )}
+
+            {(canalCompra === 'whatsapp' || canalCompra === 'ambos') && (
+              <div
+                className={
+                  canalCompra === 'ambos' ? 'sm:col-span-4' : 'sm:col-span-8'
+                }
+              >
+                <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                  WhatsApp
+                </label>
+                <input
+                  type="text"
+                  inputMode="tel"
+                  value={whatsapp}
+                  onChange={(e) =>
+                    setWhatsapp(e.target.value.replace(/\D/g, '').slice(0, 20))
+                  }
+                  placeholder="11999999999"
+                  className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+                />
+              </div>
+            )}
           </div>
 
           {/* Items list */}
@@ -266,7 +339,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               <button
                 type="button"
                 onClick={() => setItens((prev) => [...prev, emptyItem()])}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] cursor-pointer transition-all duration-150"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Adicionar item
@@ -400,9 +473,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFormaPagamento('pix')}
-                  className={`py-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  className={`py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-150 ${
                     formaPagamento === 'pix'
-                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
                       : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                   }`}
                 >
@@ -411,9 +484,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFormaPagamento('cartao')}
-                  className={`py-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  className={`py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-150 ${
                     formaPagamento === 'cartao'
-                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
                       : 'bg-[#111111] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
                   }`}
                 >
@@ -510,11 +583,11 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full border border-[#555555] bg-transparent text-xs font-semibold text-[#cccccc] hover:bg-[#222222] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[#555555] bg-transparent text-xs font-semibold text-[#cccccc] hover:bg-[#222222] transition-all duration-150 cursor-pointer"
             >
               Cancelar
             </button>
@@ -522,7 +595,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="px-5 py-2.5 rounded-full bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 disabled:opacity-60 transition-all duration-150 cursor-pointer"
             >
               {saving
                 ? 'Salvando...'

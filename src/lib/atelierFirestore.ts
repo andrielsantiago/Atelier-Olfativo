@@ -201,6 +201,7 @@ export function subscribeAtelierData(
               fornecedor: String(r.fornecedor || ''),
               dataCompra: toInputDateUTC(dataCompraIso),
               link: String(r.link || ''),
+              whatsapp: String(r.whatsapp || ''),
               itens: Array.isArray(r.itens)
                 ? r.itens.map((it: Record<string, unknown>) => ({
                     nome: String(it?.nome || 'Insumo'),
@@ -441,6 +442,7 @@ export async function saveInsumoCompra(
       isNaN(dateObj.getTime()) ? new Date() : dateObj
     ),
     link: input.link.trim().slice(0, 400),
+    whatsapp: String(input.whatsapp || '').replace(/\D/g, '').slice(0, 20),
     itens,
     frete,
     desconto,

@@ -1396,6 +1396,7 @@ export function gerarCsvInsumos(compras: InsumoCompra[]): string {
       'Modalidade',
       'Parcelas',
       'Link',
+      'WhatsApp',
       'Observações',
     ],
   ];
@@ -1448,6 +1449,7 @@ export function gerarCsvInsumos(compras: InsumoCompra[]): string {
         idx === 0 ? modNome : '',
         idx === 0 ? parcNome : '',
         idx === 0 ? compra.link || '' : '',
+        idx === 0 ? compra.whatsapp || '' : '',
         idx === 0 ? compra.obs || '' : '',
       ]);
     });

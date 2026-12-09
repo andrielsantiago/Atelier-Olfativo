@@ -349,7 +349,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyShareLink}
-                    className="px-3.5 py-2 rounded-lg bg-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-xl bg-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer shrink-0"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {shareCopied ? 'Link Copiado!' : 'Copiar Link'}
@@ -362,7 +362,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-lg border border-[#25D366]/60 bg-[#25D366]/12 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 transition-colors"
+                    className="px-3.5 py-2 rounded-xl border border-[#25D366]/60 bg-[#25D366]/12 text-xs font-semibold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 transition-all duration-150"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Enviar no WhatsApp
@@ -371,7 +371,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onPreviewShared(record.shareToken!)}
-                      className="px-3 py-1.5 rounded-lg border border-[#4a90e2]/60 bg-[#4a90e2]/12 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="px-3.5 py-2 rounded-xl border border-[#4a90e2]/60 bg-[#4a90e2]/12 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
                     >
                       <Link2 className="w-3.5 h-3.5" />
                       Visualizar Link
@@ -381,7 +381,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                     type="button"
                     onClick={handleRevokeShare}
                     disabled={shareBusy}
-                    className="px-3 py-1.5 rounded-lg border border-[#c94a4a]/70 bg-[#c94a4a]/15 text-xs font-bold text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                    className="px-3.5 py-2 rounded-xl border border-[#c94a4a]/70 bg-[#c94a4a]/15 text-xs font-semibold text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all duration-150"
                   >
                     <Link2Off className="w-3.5 h-3.5" />
                     {shareBusy ? 'Revogando...' : 'Revogar Link'}
@@ -397,7 +397,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   type="button"
                   onClick={handleGenerateShare}
                   disabled={shareBusy}
-                  className="px-4 py-2 rounded-lg border border-[#25D366]/70 bg-[#25D366]/15 text-xs font-bold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                  className="px-4 py-2.5 rounded-xl border border-[#25D366]/70 bg-[#25D366]/15 text-xs font-semibold text-[#25D366] hover:bg-[#25D366] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-all duration-150"
                 >
                   <Link2 className="w-3.5 h-3.5" />
                   {shareBusy ? 'Gerando link...' : 'Gerar & Copiar Link'}
@@ -600,7 +600,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 <button
                   type="submit"
                   disabled={savingDiario || !diarioTexto.trim()}
-                  className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#c9a227] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-50 inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="sm:col-span-2 px-3.5 py-2 rounded-xl bg-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-105 disabled:opacity-50 inline-flex items-center justify-center gap-1 transition-all duration-150 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Registrar
@@ -669,7 +669,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             <button
               type="button"
               onClick={handleCopyFicha}
-              className="px-3 py-2 rounded-lg border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-bold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'Ficha Copiada!' : 'Copiar Ficha'}
@@ -680,7 +680,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onDuplicate(record);
               }}
-              className="px-3 py-2 rounded-lg border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-bold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-semibold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               Duplicar Lote
             </button>
@@ -690,7 +690,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onEdit(record);
               }}
-              className="px-3 py-2 rounded-lg border border-[#c9a227] bg-[#c9a227]/15 text-xs font-bold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Editar
@@ -701,7 +701,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             type="button"
             onClick={handleConcludeOrReopen}
             disabled={statusBusy}
-            className="px-4 py-2 rounded-full bg-[#25D366] text-[#0d0d0d] text-xs font-bold hover:brightness-105 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[#25D366] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(37,211,102,0.2),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 disabled:opacity-60 inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
           >
             {record.arquivadoHistorico ? (
               <>
