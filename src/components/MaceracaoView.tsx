@@ -20,6 +20,8 @@ import {
   fraseSituacaoMac,
   normalizarTexto,
 } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import {
   clearMaceracaoHistorico,
   concludeMaceracao,
@@ -104,6 +106,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         calc.decorridos,
         m.compartilhada ? m.shareToken : undefined
       );
+      notifyAppToast('Maceração concluída e salva no histórico!');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível concluir a maceração.');
     } finally {
@@ -120,6 +123,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         m.id,
         m.compartilhada ? m.shareToken : undefined
       );
+      notifyAppToast('Maceração reaberta e salva com sucesso!');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível reabrir a maceração.');
     } finally {
@@ -133,6 +137,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
     try {
       await deleteMaceracao(uid, m.id, m.shareToken);
       setConfirmDeleteId(null);
+      notifyAppToast('Lote excluído.', 'info');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível excluir o lote.');
     } finally {
@@ -151,6 +156,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         historico.map((h) => h.shareToken || '').filter(Boolean)
       );
       setConfirmClearHist(false);
+      notifyAppToast('Histórico limpo.', 'info');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível limpar o histórico.');
     } finally {
@@ -206,8 +212,9 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
             <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              autoCapitalize="words"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => onTitleCaseChange(e, setSearchTerm)}
               placeholder="Buscar por lote, nome, inspiração, essência, base..."
               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
             />

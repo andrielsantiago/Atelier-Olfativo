@@ -400,10 +400,11 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && exists(/databases/$(database)/documents/users/$(userId));
       allow update: if false;
-      allow delete: if isSuperAdmin()
-        && isValidId(userId)
-        && userId != request.auth.uid
-        && !isTargetSuperAdmin(userId);
+      allow delete: if isValidId(userId)
+        && (
+          (isSuperAdmin() && userId != request.auth.uid && !isTargetSuperAdmin(userId))
+          || (isOwner(userId) && isNotBanned() && !isTargetSuperAdmin(userId))
+        );
     }
 
     match /users/{userId} {
@@ -456,7 +457,7 @@ service cloud.firestore {
             && (!incoming().diff(existing()).affectedKeys().hasAny(['bannedBy']) || !('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
           )
         );
-      allow delete: if false;
+      allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId);
 
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
@@ -473,7 +474,7 @@ service cloud.firestore {
           && incoming().uid == existing().uid
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
-        allow delete: if false;
+        allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(docId);
       }
 
       match /insumoCompras/{compraId} {

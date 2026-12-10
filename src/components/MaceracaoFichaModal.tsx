@@ -21,11 +21,14 @@ import {
   formatCurrency,
   formatMlCost,
   formatPtBrDateUTC,
+  formatTitleCase,
   formatVolumeMl,
   fraseSituacaoMac,
   gerarTextoFichaMac,
   safeExternalUrl,
 } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import {
   buildSharedFichaUrl,
   concludeMaceracao,
@@ -145,10 +148,10 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     setActionError(null);
     setSavingDiario(true);
     const tituloFinal =
-      diarioTitulo.trim() || `Dia ${calc.decorridos} de maceração`;
+      formatTitleCase(diarioTitulo) || `Dia ${calc.decorridos} de Maceração`;
     const newEntry: DiarioMacEntry = {
       titulo: tituloFinal,
-      texto: diarioTexto.trim(),
+      texto: formatTitleCase(diarioTexto),
       data: new Date().toISOString(),
     };
     try {
@@ -160,6 +163,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       );
       setDiarioTitulo('');
       setDiarioTexto('');
+      notifyAppToast('Anotação salva no diário com sucesso!');
     } catch (err: unknown) {
       setActionError(
         formatFichaActionError(err, 'Erro ao registrar anotação no diário.')
@@ -181,6 +185,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         record.compartilhada ? record.shareToken : undefined
       );
       setConfirmDeleteEntryIdx(null);
+      notifyAppToast('Anotação removida do diário.', 'info');
     } catch (err: unknown) {
       setActionError(formatFichaActionError(err, 'Erro ao excluir anotação.'));
     } finally {
@@ -198,6 +203,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
           record.id,
           record.compartilhada ? record.shareToken : undefined
         );
+        notifyAppToast('Maceração reaberta e salva com sucesso!');
       } else {
         await concludeMaceracao(
           uid,
@@ -205,6 +211,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
           calc.decorridos,
           record.compartilhada ? record.shareToken : undefined
         );
+        notifyAppToast('Maceração concluída e salva no histórico!');
       }
       onClose();
     } catch (err: unknown) {
@@ -236,6 +243,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       } catch {
         // Clipboard permission optional
       }
+      notifyAppToast('Link compartilhável gerado e salvo!');
     } catch (err: unknown) {
       setActionError(
         formatFichaActionError(err, 'Não foi possível gerar o link da ficha.')
@@ -256,6 +264,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       });
       setShareRefreshed(true);
       setTimeout(() => setShareRefreshed(false), 2500);
+      notifyAppToast('Ficha compartilhada atualizada e salva!');
     } catch (err: unknown) {
       setActionError(
         formatFichaActionError(err, 'Não foi possível atualizar os dados da ficha compartilhada.')
@@ -283,6 +292,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       await revokeMaceracaoShare(uid, record.id, record.shareToken);
       setShareCopied(false);
       setShareRefreshed(false);
+      notifyAppToast('Link compartilhado revogado.', 'info');
     } catch (err: unknown) {
       setActionError(formatFichaActionError(err, 'Não foi possível revogar o link.'));
     } finally {
@@ -624,22 +634,24 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input
                   type="text"
+                  autoCapitalize="words"
                   value={diarioTitulo}
-                  onChange={(e) => setDiarioTitulo(e.target.value)}
+                  onChange={(e) => onTitleCaseChange(e, setDiarioTitulo)}
                   placeholder={`Dia ${calc.decorridos} de maceração`}
-                  className="sm:col-span-4 px-3 py-2 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
+                  className="sm:col-span-4 px-3 py-2.5 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
                 />
                 <input
                   type="text"
+                  autoCapitalize="words"
                   value={diarioTexto}
-                  onChange={(e) => setDiarioTexto(e.target.value)}
+                  onChange={(e) => onTitleCaseChange(e, setDiarioTexto)}
                   placeholder="Registre evolução de cor, aroma, testes na pele..."
-                  className="sm:col-span-6 px-3 py-2 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
+                  className="sm:col-span-6 px-3 py-2.5 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
                 />
                 <button
                   type="submit"
                   disabled={savingDiario || !diarioTexto.trim()}
-                  className="sm:col-span-2 px-3.5 py-2 rounded-xl bg-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-105 disabled:opacity-50 inline-flex items-center justify-center gap-1 transition-all duration-150 cursor-pointer"
+                  className="sm:col-span-2 px-3.5 py-2.5 min-h-[40px] rounded-xl bg-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-105 disabled:opacity-50 inline-flex items-center justify-center gap-1 transition-all duration-150 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Registrar
@@ -703,12 +715,12 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopyFicha}
-              className="px-3.5 py-2 rounded-xl border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+              className="px-3.5 py-2 min-h-[38px] rounded-xl border border-[#4a90e2] bg-[#4a90e2]/15 text-xs font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'Ficha Copiada!' : 'Copiar Ficha'}
@@ -719,7 +731,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onDuplicate(record);
               }}
-              className="px-3.5 py-2 rounded-xl border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-semibold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+              className="px-3.5 py-2 min-h-[38px] rounded-xl border border-[#9c27b0] bg-[#9c27b0]/15 text-xs font-semibold text-[#ce93d8] hover:bg-[#9c27b0] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               Duplicar Lote
             </button>
@@ -729,7 +741,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 onClose();
                 onEdit(record);
               }}
-              className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+              className="px-3.5 py-2 min-h-[38px] rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Editar
@@ -740,7 +752,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             type="button"
             onClick={handleConcludeOrReopen}
             disabled={statusBusy}
-            className="px-4 py-2.5 rounded-xl bg-[#25D366] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(37,211,102,0.2),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 disabled:opacity-60 inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-xl bg-[#25D366] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(37,211,102,0.2),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer"
           >
             {record.arquivadoHistorico ? (
               <>

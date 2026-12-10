@@ -19,7 +19,9 @@ import {
   setUserAdminRole,
   setUserBannedStatus,
 } from '../lib/atelierFirestore';
-import { formatPtBrDateUTC } from '../lib/costEngine';
+import { formatPtBrDateUTC, formatTitleCase } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import { AdminUserSummary } from '../types/atelier';
 
 interface AdminPanelViewProps {
@@ -136,11 +138,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
           u.uid === target.uid ? { ...u, role: makeAdmin ? 'admin' : 'user' } : u
         )
       );
-      showToast(
-        makeAdmin
-          ? `${target.displayName} promovido a Admin.`
-          : `${target.displayName} removido da função de Admin.`
-      );
+      const msg = makeAdmin
+        ? `${target.displayName} promovido a Admin.`
+        : `${target.displayName} removido da função de Admin.`;
+      showToast(msg);
+      notifyAppToast(`Alteração salva: ${msg}`);
     } catch (err) {
       setError(formatAdminError(err, 'Erro ao atualizar permissão do usuário.'));
     } finally {
@@ -152,7 +154,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
     setError(null);
     setBusyUid(target.uid);
     try {
-      const cleanReason = banReason.trim();
+      const cleanReason = formatTitleCase(banReason);
       await setUserBannedStatus(currentUser, target, true, cleanReason);
       setUsers((prev) =>
         prev.map((u) =>
@@ -169,7 +171,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
       );
       setBanPromptUid(null);
       setBanReason('');
-      showToast(`${target.displayName} foi banido.`);
+      const msg = `${target.displayName} foi banido.`;
+      showToast(msg);
+      notifyAppToast(`Alteração salva: ${msg}`);
     } catch (err) {
       setError(formatAdminError(err, 'Erro ao banir usuário.'));
     } finally {
@@ -195,7 +199,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
             : u
         )
       );
-      showToast(`${target.displayName} foi desbanido.`);
+      const msg = `${target.displayName} foi desbanido.`;
+      showToast(msg);
+      notifyAppToast(`Alteração salva: ${msg}`);
     } catch (err) {
       setError(formatAdminError(err, 'Erro ao desbanir usuário.'));
     } finally {
@@ -324,8 +330,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
           <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            autoCapitalize="words"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => onTitleCaseChange(e, setSearch)}
             placeholder="Buscar por nome, e-mail ou UID..."
             className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
           />
@@ -512,8 +519,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
                     </p>
                     <input
                       type="text"
+                      autoCapitalize="words"
                       value={banReason}
-                      onChange={(e) => setBanReason(e.target.value)}
+                      onChange={(e) => onTitleCaseChange(e, setBanReason)}
                       maxLength={300}
                       placeholder="Motivo do banimento (opcional)"
                       className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#151515] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c94a4a]"

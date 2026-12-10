@@ -25,6 +25,7 @@ import {
   construirIndiceItensInsumo,
   formatCurrency,
   formatMlCost,
+  formatTitleCase,
   formatVolumeMl,
   gerarProximoNumeroLoteMac,
   limparNomeEssenciaSelect,
@@ -34,6 +35,8 @@ import {
   parseQuantidadeInsumo,
   sanitizeDecimalInput,
 } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import { saveMaceracao } from '../lib/atelierFirestore';
 import {
   CostProductionConfig,
@@ -671,7 +674,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   };
 
   const handleAddNotaCustom = () => {
-    const clean = notaInput.trim();
+    const clean = formatTitleCase(notaInput);
     if (!clean) return;
     if (!notasOlfativas.includes(clean)) {
       setNotasOlfativas((prev) => [...prev, clean]);
@@ -802,43 +805,49 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
         uid,
         {
           numeroLote: numeroLote.trim(),
-          nome: nome.trim(),
-          insp: insp.trim(),
+          nome: formatTitleCase(nome),
+          insp: formatTitleCase(insp),
           genero,
           essenciaInsumoKey: essenciaModoCusto === 'auto' ? essenciaInsumoKey : '',
-          essenciaNome: essenciaNome.trim() || nome.trim() || insp.trim(),
+          essenciaNome: formatTitleCase(essenciaNome) || formatTitleCase(nome) || formatTitleCase(insp),
           essenciaCustoMl:
             essenciaModoCusto === 'auto' && previewCusto.essenciaMl > 0
               ? previewCusto.essenciaMl
               : essenciaCustoMlCalculado,
           essenciaModoCusto,
-          casaEssencia: casaEssencia.trim(),
+          casaEssencia: formatTitleCase(casaEssencia),
           concentracao: concentracao.trim(),
           volumeLote: volumeLote.trim(),
           essenciaLoteMl: previewCusto.custoLote?.volEssLote || 0,
           modoCalculoLote,
           manipulado,
           tipoOnde,
-          linkSite,
-          nomeVendedor,
+          linkSite: linkSite.trim(),
+          nomeVendedor: formatTitleCase(nomeVendedor),
           whatsappVendedor,
           baseId,
           baseNome: baseNomeFinal,
           baseDetalhes: baseDetalhesFinal,
-          ingredientesCustom: baseId === 'propria' ? ingredientesCustom : null,
+          ingredientesCustom:
+            baseId === 'propria'
+              ? ingredientesCustom.map((i) => ({
+                  ...i,
+                  nome: formatTitleCase(i.nome),
+                }))
+              : null,
           tamanhosCatalogo: tamanhosParaSalvar,
           frascosCustom,
           frascosLote,
           absorverSobraCusto,
           dataInicio,
           diasTotais: Math.min(3650, Math.max(1, diasTotaisNum)),
-          notasOlfativas,
+          notasOlfativas: notasOlfativas.map((n) => formatTitleCase(n)).filter(Boolean),
           resultado,
           notaSimilaridade: registrarNotas ? notaSimilaridade : 0,
           notaProjecao: registrarNotas ? notaProjecao : 0,
           notaFixacao: registrarNotas ? notaFixacao : 0,
           notaMedia: registrarNotas ? notaMediaCalc : 0,
-          feedback,
+          feedback: formatTitleCase(feedback),
         },
         editingRecord,
         {
@@ -846,6 +855,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           compras,
           costConfig,
         }
+      );
+      notifyAppToast(
+        editingRecord
+          ? 'Alterações da maceração salvas com sucesso!'
+          : 'Maceração registrada e salva com sucesso!'
       );
       onSaved();
       onClose();
@@ -917,7 +931,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   type="text"
                   value={numeroLote}
                   onChange={(e) => {
-                    setNumeroLote(e.target.value);
+                    onTitleCaseChange(e, setNumeroLote);
                     clearFieldError('numeroLote');
                   }}
                   placeholder="LOTE-001"
@@ -939,8 +953,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </label>
                 <input
                   type="text"
+                  autoCapitalize="words"
                   value={nome}
-                  onChange={(e) => setNome(e.target.value)}
+                  onChange={(e) => onTitleCaseChange(e, setNome)}
                   placeholder="Ex.: Elysium Intense"
                   className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                 />
@@ -951,9 +966,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </label>
                 <input
                   type="text"
+                  autoCapitalize="words"
                   value={insp}
                   onChange={(e) => {
-                    setInsp(e.target.value);
+                    onTitleCaseChange(e, setInsp);
                     clearFieldError('insp');
                   }}
                   placeholder="Ex.: Sauvage Elixir / Autoral"
@@ -1126,10 +1142,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      autoCapitalize="words"
                       list="casas-essencia-list"
                       value={casaEssencia}
                       onChange={(e) => {
-                        setCasaEssencia(e.target.value);
+                        onTitleCaseChange(e, setCasaEssencia);
                         clearFieldError('casaEssencia');
                       }}
                       placeholder="Ex.: Symrise, Atenas"
@@ -1167,9 +1184,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      autoCapitalize="words"
                       value={essenciaNome}
                       onChange={(e) => {
-                        setEssenciaNome(e.target.value);
+                        onTitleCaseChange(e, setEssenciaNome);
                         clearFieldError('essenciaNome');
                       }}
                       placeholder="Ex.: Essência Bleu"
@@ -1191,10 +1209,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      autoCapitalize="words"
                       list="casas-essencia-list"
                       value={casaEssencia}
                       onChange={(e) => {
-                        setCasaEssencia(e.target.value);
+                        onTitleCaseChange(e, setCasaEssencia);
                         clearFieldError('casaEssencia');
                       }}
                       placeholder="Ex.: AZ Fragrâncias"
@@ -1320,8 +1339,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                     </label>
                     <input
                       type="text"
+                      autoCapitalize="words"
                       value={nomeVendedor}
-                      onChange={(e) => setNomeVendedor(e.target.value)}
+                      onChange={(e) => onTitleCaseChange(e, setNomeVendedor)}
                       placeholder="Contato"
                       className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-sm text-white focus:outline-none focus:border-[#c9a227]"
                     />
@@ -1588,12 +1608,15 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         <div key={idx} className="flex items-center gap-2">
                           <input
                             type="text"
+                            autoCapitalize="words"
                             value={ing.nome}
                             onChange={(e) => {
                               clearFieldError('basePropria');
-                              setIngredientesDraft((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, nome: e.target.value } : row
+                              onTitleCaseChange(e, (formatted) =>
+                                setIngredientesDraft((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, nome: formatted } : row
+                                  )
                                 )
                               );
                             }}
@@ -2248,8 +2271,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               <div className="flex gap-2">
                 <input
                   type="text"
+                  autoCapitalize="words"
                   value={notaInput}
-                  onChange={(e) => setNotaInput(e.target.value)}
+                  onChange={(e) => onTitleCaseChange(e, setNotaInput)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -2375,8 +2399,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               </label>
               <textarea
                 rows={2}
+                autoCapitalize="words"
                 value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
+                onChange={(e) => onTitleCaseChange(e, setFeedback)}
                 placeholder="Anotações sobre evolução, cheiro na saída, rendimento, ajustes para o próximo lote..."
                 className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
               />

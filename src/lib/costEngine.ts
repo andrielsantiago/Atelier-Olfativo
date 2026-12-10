@@ -319,6 +319,24 @@ export function capitalizeWords(str: string): string {
   return str.replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (l) => l.toUpperCase());
 }
 
+/**
+ * Formats user-typed text into PT-BR Title Case ("hugo boss" -> "Hugo Boss")
+ * while preserving trailing/internal spaces during live typing and keeping
+ * unit suffixes attached to numbers (e.g. "100ml", "50g", "2x 500ml", "1L") intact.
+ */
+export function toTitleCaseLive(str: string): string {
+  if (!str) return '';
+  return str.replace(
+    /(^|[^0-9a-zA-ZÀ-ÖØ-öø-ÿ])([a-zA-ZÀ-ÖØ-öø-ÿ])([a-zA-ZÀ-ÖØ-öø-ÿ]*)/g,
+    (_match, sep: string, first: string, rest: string) =>
+      sep + first.toLocaleUpperCase('pt-BR') + rest.toLocaleLowerCase('pt-BR')
+  );
+}
+
+export function formatTitleCase(str: string): string {
+  return toTitleCaseLive(str).replace(/\s+/g, ' ').trim();
+}
+
 export function safeExternalUrl(url: string): string {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();

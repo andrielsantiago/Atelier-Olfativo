@@ -7,9 +7,12 @@ import {
   NOMES_INSUMO_SUGERIDOS,
   formatCurrency,
   formatMlCost,
+  formatTitleCase,
   normalizarItensCompra,
   parseQuantidadeInsumo,
 } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import { saveInsumoCompra } from '../lib/atelierFirestore';
 import {
   CartaoModalidade,
@@ -157,12 +160,20 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
       return;
     }
 
+    const normalizedItens = validItens.map((it) => ({
+      ...it,
+      nome: formatTitleCase(it.nome),
+      quantidade: formatTitleCase(it.quantidade),
+    }));
+    const cleanFornecedor = formatTitleCase(fornecedor) || 'Fornecedor Não Informado';
+    const cleanObs = formatTitleCase(obs);
+
     setSaving(true);
     try {
       await saveInsumoCompra(
         uid,
         {
-          fornecedor: fornecedor.trim() || 'Fornecedor não informado',
+          fornecedor: cleanFornecedor,
           dataCompra,
           link:
             canalCompra === 'site' || canalCompra === 'ambos' ? link.trim() : '',
@@ -170,7 +181,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
             canalCompra === 'whatsapp' || canalCompra === 'ambos'
               ? whatsapp.replace(/\D/g, '').slice(0, 20)
               : '',
-          itens: validItens,
+          itens: normalizedItens,
           frete,
           desconto,
           subtotalItens: subtotal,
@@ -182,12 +193,17 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
             formaPagamento === 'cartao' && cartaoModalidade === 'parcelado'
               ? parcelas
               : 1,
-          nome: validItens[0].nome,
-          categoria: validItens[0].categoria,
-          quantidade: validItens[0].quantidade,
-          obs: obs.trim(),
+          nome: normalizedItens[0].nome,
+          categoria: normalizedItens[0].categoria,
+          quantidade: normalizedItens[0].quantidade,
+          obs: cleanObs,
         },
         editingCompra?.id
+      );
+      notifyAppToast(
+        editingCompra
+          ? 'Alterações da compra salvas com sucesso!'
+          : 'Compra registrada e salva com sucesso!'
       );
       onSaved();
       onClose();
@@ -241,9 +257,10 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               </label>
               <input
                 type="text"
+                autoCapitalize="words"
                 list="fornecedores-insumo-list"
                 value={fornecedor}
-                onChange={(e) => setFornecedor(e.target.value)}
+                onChange={(e) => onTitleCaseChange(e, setFornecedor)}
                 placeholder="Ex.: Império das Essências"
                 className="w-full px-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
               />
@@ -372,9 +389,14 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                         </label>
                         <input
                           type="text"
+                          autoCapitalize="words"
                           list="nomes-insumo-sugeridos"
                           value={it.nome}
-                          onChange={(e) => handleUpdateItem(idx, { nome: e.target.value })}
+                          onChange={(e) =>
+                            onTitleCaseChange(e, (formatted) =>
+                              handleUpdateItem(idx, { nome: formatted })
+                            )
+                          }
                           placeholder="Ex.: Álcool 96 GL / Essência Bleu"
                           className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                         />
@@ -407,7 +429,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                           type="text"
                           value={it.quantidade}
                           onChange={(e) =>
-                            handleUpdateItem(idx, { quantidade: e.target.value })
+                            onTitleCaseChange(e, (formatted) =>
+                              handleUpdateItem(idx, { quantidade: formatted })
+                            )
                           }
                           placeholder="100ml, 50un..."
                           className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
@@ -558,8 +582,9 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
             </label>
             <textarea
               rows={2}
+              autoCapitalize="words"
               value={obs}
-              onChange={(e) => setObs(e.target.value)}
+              onChange={(e) => onTitleCaseChange(e, setObs)}
               placeholder="Detalhes do lote, nota fiscal, validade..."
               className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
             />
@@ -567,27 +592,27 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
         </form>
 
         {/* Footer with live receipt summary */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="text-xs font-mono text-[#eeeeee] tabular-nums">
+        <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-t border-[#d4af37]/25 bg-[#151515] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+          <div className="text-xs font-mono text-[#eeeeee] tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="text-[#999999]">Itens: {formatCurrency(subtotal)}</span>
             {frete > 0 && (
-              <span className="text-[#999999] ml-2">+ Frete {formatCurrency(frete)}</span>
+              <span className="text-[#999999]">+ Frete {formatCurrency(frete)}</span>
             )}
             {desconto > 0 && (
-              <span className="text-[#25D366] ml-2">
+              <span className="text-[#25D366]">
                 - Desc. {formatCurrency(desconto)}
               </span>
             )}
-            <span className="ml-3 font-bold text-[#f5d97a]">
+            <span className="font-bold text-[#f5d97a]">
               Total: {formatCurrency(totalCompra)}
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-[#555555] bg-transparent text-xs font-semibold text-[#cccccc] hover:bg-[#222222] transition-all duration-150 cursor-pointer"
+              className="px-4 py-2.5 min-h-[42px] rounded-xl border border-[#555555] bg-transparent text-xs font-semibold text-[#cccccc] hover:bg-[#222222] transition-all duration-150 cursor-pointer"
             >
               Cancelar
             </button>
@@ -595,7 +620,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 disabled:opacity-60 transition-all duration-150 cursor-pointer"
+              className="flex-1 sm:flex-initial px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 disabled:opacity-60 transition-all duration-150 cursor-pointer"
             >
               {saving
                 ? 'Salvando...'

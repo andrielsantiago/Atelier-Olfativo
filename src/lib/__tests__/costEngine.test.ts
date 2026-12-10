@@ -8,11 +8,13 @@ import {
   construirIndiceItensInsumo,
   criarConfigCustosPadrao,
   extrairFontesCompartilhaveis,
+  formatTitleCase,
   gerarCsvInsumos,
   gerarProximoNumeroLoteMac,
   listarEmbalagensExtrasInsumos,
   listarEssenciasInsumos,
   parseQuantidadeInsumo,
+  toTitleCaseLive,
 } from '../costEngine';
 import { InsumoCompra, MaceracaoRecord } from '../../types/atelier';
 
@@ -496,5 +498,23 @@ describe('calcularSimulacaoComFrascosCustom', () => {
     expect(card60.isCustom).toBe(true);
     expect(card60.volEss).toBeCloseTo(15, 4);
     expect(card60.custoRateioSobra).toBeCloseTo(card15.custoRateioSobra * 4, 4);
+  });
+});
+
+describe('toTitleCaseLive & formatTitleCase', () => {
+  it('formats words to PT-BR Title Case while preserving live typing spaces and unit suffixes', () => {
+    expect(toTitleCaseLive('hugo boss')).toBe('Hugo Boss');
+    expect(toTitleCaseLive('hugo boss ')).toBe('Hugo Boss ');
+    expect(toTitleCaseLive('SAUVAGE ELIXIR')).toBe('Sauvage Elixir');
+    expect(toTitleCaseLive('império das essências')).toBe('Império Das Essências');
+    expect(toTitleCaseLive('água deionizada')).toBe('Água Deionizada');
+    expect(toTitleCaseLive('sauvage-elixir / autoral')).toBe('Sauvage-Elixir / Autoral');
+    expect(toTitleCaseLive('100ml')).toBe('100ml');
+    expect(toTitleCaseLive('2x 500ml')).toBe('2x 500ml');
+    expect(toTitleCaseLive('1L')).toBe('1L');
+    expect(toTitleCaseLive('50un')).toBe('50un');
+
+    expect(formatTitleCase('  hugo   boss  intense  ')).toBe('Hugo Boss Intense');
+    expect(formatTitleCase('')).toBe('');
   });
 });

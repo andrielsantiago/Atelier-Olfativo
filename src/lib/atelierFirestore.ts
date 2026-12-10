@@ -1,4 +1,4 @@
-import { User } from 'firebase/auth';
+import { User, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
 import {
   FieldValue,
   Timestamp,
@@ -16,7 +16,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { OperationType, auth, db, handleFirestoreError } from './firebase';
+import { OperationType, auth, db, googleAuthProvider, handleFirestoreError } from './firebase';
 import {
   criarConfigCustosPadrao,
   extrairFontesCompartilhaveis,
@@ -238,6 +238,129 @@ export async function markWelcomeInsumosSeen(uid: string): Promise<void> {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
+export async function deleteCurrentUserAccount(uid: string): Promise<void> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || fbUser.uid !== uid) {
+    throw new Error('Sessão inválida. Faça login novamente antes de excluir a conta.');
+  }
+
+  // Re-authenticate proactively before deleting any Firestore data if the session is older than 4 minutes,
+  // preventing partial deletion when Firebase Auth requires a recent login.
+  const lastSignInMs = fbUser.metadata?.lastSignInTime
+    ? Date.parse(fbUser.metadata.lastSignInTime)
+    : 0;
+  if (!lastSignInMs || Date.now() - lastSignInMs > 4 * 60 * 1000) {
+    try {
+      await reauthenticateWithPopup(fbUser, googleAuthProvider);
+    } catch (authErr: unknown) {
+      const code = (authErr as { code?: string })?.code || '';
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        throw new Error(
+          'Confirmação com o Google cancelada. Sua conta e seus dados não foram excluídos.'
+        );
+      }
+      if (code === 'auth/popup-blocked') {
+        throw new Error(
+          'O navegador bloqueou a janela de confirmação do Google. Permita pop-ups para excluir sua conta.'
+        );
+      }
+      throw authErr;
+    }
+  }
+
+  try {
+    const [comprasSnap, costSnap, macSnap] = await Promise.all([
+      getDocs(
+        query(collection(db, 'users', uid, 'insumoCompras'), where('ownerId', '==', uid))
+      ),
+      getDocs(
+        query(collection(db, 'users', uid, 'costConfig'), where('ownerId', '==', uid))
+      ),
+      getDocs(
+        query(collection(db, 'users', uid, 'maceracoes'), where('ownerId', '==', uid))
+      ),
+    ]);
+
+    const refsToDelete = [
+      ...comprasSnap.docs.map((d) => d.ref),
+      ...costSnap.docs.map((d) => d.ref),
+      ...macSnap.docs.map((d) => d.ref),
+    ];
+
+    const shareTokens = macSnap.docs
+      .map((d) => String(d.data()?.shareToken || '').trim())
+      .filter((token) => /^[a-zA-Z0-9_-]{1,128}$/.test(token));
+
+    for (const token of Array.from(new Set(shareTokens))) {
+      const shareRef = doc(db, 'sharedFichas', token);
+      try {
+        const shareSnap = await getDoc(shareRef);
+        if (shareSnap.exists() && shareSnap.data()?.ownerId === uid) {
+          refsToDelete.push(shareRef);
+        }
+      } catch {
+        // Ignore stale or already removed share references
+      }
+    }
+
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const chunk = refsToDelete.slice(i, i + 400);
+      const batch = writeBatch(db);
+      chunk.forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    try {
+      const privRef = doc(db, 'users', uid, 'private', 'info');
+      const privSnap = await getDoc(privRef);
+      if (privSnap.exists()) {
+        await deleteDoc(privRef);
+      }
+    } catch {
+      // Ignore if private/info does not exist
+    }
+
+    if (!isSuperAdminEmail(fbUser.email)) {
+      try {
+        const adminRef = doc(db, 'admins', uid);
+        const adminSnap = await getDoc(adminRef);
+        if (adminSnap.exists()) {
+          await deleteDoc(adminRef);
+        }
+      } catch {
+        // Ignore if not an admin
+      }
+    }
+
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(`bancada_welcome_insumos_seen_${uid}`);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  try {
+    await deleteUser(fbUser);
+  } catch (authErr: unknown) {
+    const code = (authErr as { code?: string })?.code || '';
+    if (code === 'auth/requires-recent-login') {
+      await reauthenticateWithPopup(fbUser, googleAuthProvider);
+      await deleteUser(fbUser);
+      return;
+    }
+    throw authErr;
   }
 }
 

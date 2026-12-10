@@ -38,6 +38,8 @@ import {
   safeExternalUrl,
   textoPagamentoCompra,
 } from '../lib/costEngine';
+import { onTitleCaseChange } from '../lib/titleCaseInput';
+import { notifyAppToast } from '../lib/toastBus';
 import { deleteInsumoCompra, saveCostConfig } from '../lib/atelierFirestore';
 import {
   CostProductionConfig,
@@ -199,6 +201,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     try {
       await deleteInsumoCompra(uid, id);
       setConfirmDeleteId(null);
+      notifyAppToast('Compra excluída.', 'info');
     } catch (err: any) {
       setActionError(err?.message || 'Erro ao excluir compra.');
     } finally {
@@ -256,6 +259,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       setDirtyConfig(false);
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 2000);
+      notifyAppToast('Configuração de rateio salva com sucesso!');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível salvar configuração de rateio.');
     } finally {
@@ -271,6 +275,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       setDirtyConfig(false);
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 2200);
+      notifyAppToast('Custos de produção salvos com sucesso!');
     } catch (err: any) {
       setActionError(err?.message || 'Não foi possível salvar os custos de produção.');
     } finally {
@@ -439,8 +444,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                   <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    autoCapitalize="words"
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onChange={(e) => onTitleCaseChange(e, setSearchTerm)}
                     placeholder="Buscar item ou fornecedor..."
                     className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                   />
