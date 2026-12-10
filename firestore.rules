@@ -338,9 +338,10 @@ service cloud.firestore {
           'feedback', 'diario', 'arquivadoHistorico', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'macId', 'numeroLote', 'insp', 'genero',
-          'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
-          'manipulado', 'baseId', 'baseNome', 'baseDetalhes',
+          'ownerId', 'macId', 'autorNome', 'numeroLote', 'insp', 'genero',
+          'essenciaNome', 'casaEssencia', 'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
+          'manipulado', 'tipoOnde', 'linkSite', 'nomeVendedor', 'whatsappVendedor', 'fornecedoresInsumos',
+          'baseId', 'baseNome', 'baseDetalhes',
           'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
           'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
           'feedback', 'diario', 'arquivadoHistorico', 'diasMaceradosFinal',
@@ -349,15 +350,22 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && isValidId(data.ownerId)
         && isValidId(data.macId)
+        && (!('autorNome' in data) || isValidStr(data.autorNome, 0, 120))
         && isValidStr(data.numeroLote, 0, 30)
         && isValidStr(data.insp, 1, 120)
         && data.genero in ['feminino', 'masculino', 'compartilhado']
+        && (!('essenciaNome' in data) || isValidStr(data.essenciaNome, 0, 160))
         && isValidStr(data.casaEssencia, 0, 120)
         && isValidStr(data.concentracao, 1, 20)
-        && isValidStr(data.volumeLote, 1, 40)
+        && isValidStr(data.volumeLote, 0, 40)
         && isValidNum(data.essenciaLoteMl, 0, 1000000)
         && data.modoCalculoLote in ['essencia', 'lote']
         && data.manipulado in ['volume', 'peso']
+        && (!('tipoOnde' in data) || data.tipoOnde in ['', 'site', 'vendedor'])
+        && (!('linkSite' in data) || isValidStr(data.linkSite, 0, 320))
+        && (!('nomeVendedor' in data) || isValidStr(data.nomeVendedor, 0, 120))
+        && (!('whatsappVendedor' in data) || isValidStr(data.whatsappVendedor, 0, 20))
+        && (!('fornecedoresInsumos' in data) || (data.fornecedoresInsumos is list && data.fornecedoresInsumos.size() <= 20 && (data.fornecedoresInsumos.size() == 0 || data.fornecedoresInsumos[0] is map)))
         && isValidStr(data.baseId, 1, 60)
         && isValidStr(data.baseNome, 0, 120)
         && isValidStr(data.baseDetalhes, 0, 1200)
@@ -574,9 +582,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/users/$(request.auth.uid)/maceracoes/$(existing().macId))
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'numeroLote', 'insp', 'genero', 'casaEssencia',
+          'autorNome', 'numeroLote', 'insp', 'genero', 'essenciaNome', 'casaEssencia',
           'concentracao', 'volumeLote', 'essenciaLoteMl', 'modoCalculoLote',
-          'manipulado', 'baseId', 'baseNome', 'baseDetalhes',
+          'manipulado', 'tipoOnde', 'linkSite', 'nomeVendedor', 'whatsappVendedor', 'fornecedoresInsumos',
+          'baseId', 'baseNome', 'baseDetalhes',
           'dataInicio', 'diasTotais', 'notasOlfativas', 'resultado',
           'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
           'feedback', 'diario', 'arquivadoHistorico', 'diasMaceradosFinal',

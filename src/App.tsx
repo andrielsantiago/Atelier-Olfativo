@@ -831,6 +831,7 @@ function AppShell() {
       <MaceracaoModal
         open={macModalOpen}
         uid={user.uid}
+        autorNome={user.name}
         compras={compras}
         costConfig={costConfig}
         maceracoes={maceracoes}
@@ -848,6 +849,7 @@ function AppShell() {
       <MaceracaoFichaModal
         record={fichaRecord}
         uid={user.uid}
+        autorNome={user.name}
         compras={compras}
         costConfig={costConfig}
         onClose={() => setFichaMacId(null)}

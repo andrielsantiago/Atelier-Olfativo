@@ -51,6 +51,7 @@ import {
 interface MaceracaoModalProps {
   open: boolean;
   uid: string;
+  autorNome?: string;
   compras: InsumoCompra[];
   costConfig: CostProductionConfig;
   maceracoes: MaceracaoRecord[];
@@ -117,6 +118,7 @@ function formatModalSaveError(err: unknown): string {
 export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   open,
   uid,
+  autorNome,
   compras,
   costConfig,
   maceracoes,
@@ -508,10 +510,11 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   ]);
 
   const notaMediaCalc = useMemo(() => {
+    if (!registrarNotas) return 0;
     const vals = [notaSimilaridade, notaProjecao, notaFixacao].filter((v) => v > 0);
     if (vals.length === 0) return 0;
     return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
-  }, [notaSimilaridade, notaProjecao, notaFixacao]);
+  }, [registrarNotas, notaSimilaridade, notaProjecao, notaFixacao]);
 
   const ingredientesCustom = useMemo<IngredienteCustom[]>(
     () =>
@@ -831,13 +834,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           diasTotais: Math.min(3650, Math.max(1, diasTotaisNum)),
           notasOlfativas,
           resultado,
-          notaSimilaridade,
-          notaProjecao,
-          notaFixacao,
-          notaMedia: notaMediaCalc,
+          notaSimilaridade: registrarNotas ? notaSimilaridade : 0,
+          notaProjecao: registrarNotas ? notaProjecao : 0,
+          notaFixacao: registrarNotas ? notaFixacao : 0,
+          notaMedia: registrarNotas ? notaMediaCalc : 0,
           feedback,
         },
-        editingRecord
+        editingRecord,
+        {
+          autorNome,
+          compras,
+          costConfig,
+        }
       );
       onSaved();
       onClose();
@@ -2194,7 +2202,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
               <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#f5d97a]">
                 6. Notas Olfativas, Avaliação &amp; Feedback (Opcional)
               </h3>
-              {notaMediaCalc > 0 && (
+              {registrarNotas && notaMediaCalc > 0 && (
                 <span className="font-mono text-xs font-bold text-[#f5d97a] inline-flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-[#c9a227]" />
                   Média: {notaMediaCalc.toFixed(1)}/10
@@ -2297,7 +2305,17 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
             <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => setRegistrarNotas((v) => !v)}
+                onClick={() => {
+                  setRegistrarNotas((prev) => {
+                    const next = !prev;
+                    if (!next) {
+                      setNotaSimilaridade(0);
+                      setNotaProjecao(0);
+                      setNotaFixacao(0);
+                    }
+                    return next;
+                  });
+                }}
                 className={`w-full px-3 py-2.5 rounded-lg border text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer transition-colors ${
                   registrarNotas
                     ? 'border-[#c9a227] bg-[#c9a227]/12 text-[#f5d97a]'

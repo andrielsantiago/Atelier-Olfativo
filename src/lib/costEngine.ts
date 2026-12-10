@@ -16,6 +16,7 @@ import {
   PerfumeCatalogCostResult,
   ResolvedEmbalagemExtraResult,
   ResolvedEmbalagemResult,
+  SharedInsumoSource,
   TamanhoCostBreakdown,
   TamanhoML,
 } from '../types/atelier';
@@ -1560,4 +1561,167 @@ export function gerarTextoFichaMac(
   }
 
   return lines.join('\n');
+}
+
+export function extrairFontesCompartilhaveis(
+  record: Partial<MaceracaoRecord>,
+  compras: InsumoCompra[],
+  costConfig?: CostProductionConfig | null
+): SharedInsumoSource[] {
+  if (!Array.isArray(compras) || compras.length === 0) return [];
+
+  const ordenadas = ordenarComprasMaisRecentes(compras);
+  const cfg = garantirConfigCustos(costConfig);
+
+  const essKeyNorm = normalizarTexto(record.essenciaInsumoKey || '');
+  const essNomeNorm = normalizarTexto(record.essenciaNome || '');
+  const inspNorm = normalizarTexto(record.insp || '');
+
+  const baseDetalhesText =
+    record.baseId === 'propria' && Array.isArray(record.ingredientesCustom)
+      ? record.ingredientesCustom.map((i) => i.nome || '').join('\n')
+      : record.baseDetalhes ||
+        buscarBaseMacPorId(record.baseId || '')?.detalhes ||
+        '';
+
+  const baseIngredientesRaw = baseDetalhesText
+    .split('\n')
+    .map((line) => line.replace(/^\s*[\d.,]+\s*%\s*/i, '').trim())
+    .filter(Boolean);
+
+  const baseIngredientesNorm = baseIngredientesRaw.map((nome) =>
+    normalizarTexto(nome)
+  );
+
+  // Build list of linked itemKeys configured for the ingredients in this base
+  const linkedBaseItemKeys = new Set<string>();
+  INGREDIENTES_BASE_PADRAO.forEach((ing) => {
+    const usedInBase = baseIngredientesNorm.some(
+      (b) =>
+        b === normalizarTexto(ing.nome) ||
+        textoCorrespondeKeywords(b, ing.keywords)
+    );
+    if (usedInBase) {
+      const k = normalizarTexto(cfg.ingredientesBase?.[ing.slug]?.itemKey || '');
+      if (k) linkedBaseItemKeys.add(k);
+    }
+  });
+  if (record.baseId === 'propria' && Array.isArray(record.ingredientesCustom)) {
+    record.ingredientesCustom.forEach((i) => {
+      const slug = normalizarSlug(i.nome);
+      const k = normalizarTexto(cfg.ingredientesBase?.[slug]?.itemKey || '');
+      if (k) linkedBaseItemKeys.add(k);
+    });
+  }
+
+  const results: SharedInsumoSource[] = [];
+  const seenKey = new Set<string>();
+
+  const pushSource = (
+    item: string,
+    categoria: 'Essência' | 'Insumo',
+    compra: InsumoCompra
+  ) => {
+    const fornecedor = String(compra.fornecedor || '').trim().slice(0, 120);
+    const link = safeExternalUrl(compra.link || '').slice(0, 320);
+    const whatsapp = String(compra.whatsapp || '')
+      .replace(/\D/g, '')
+      .slice(0, 20);
+    if (!fornecedor && !link && !whatsapp) return;
+
+    const cleanItem = String(item || '').trim().slice(0, 120);
+    if (!cleanItem) return;
+
+    const dedup = `${categoria}|${normalizarTexto(cleanItem)}|${normalizarTexto(fornecedor)}|${link}|${whatsapp}`;
+    if (seenKey.has(dedup)) return;
+    seenKey.add(dedup);
+
+    results.push({
+      item: cleanItem,
+      categoria,
+      fornecedor,
+      link,
+      whatsapp,
+    });
+  };
+
+  // 1) Match essence purchases from Insumos
+  for (const compra of ordenadas) {
+    if (results.length >= 20) break;
+    const itens = normalizarItensCompra(compra);
+    for (const it of itens) {
+      if (results.length >= 20) break;
+      const itNorm = normalizarTexto(it.nome);
+      if (!itNorm) continue;
+      const isEssenceItem =
+        it.categoria === 'essencia' || itNorm.includes('essencia');
+      if (!isEssenceItem) continue;
+
+      const matchesKey =
+        Boolean(essKeyNorm) &&
+        (itNorm === essKeyNorm || essKeyNorm.startsWith(`${itNorm}__`));
+      const matchesNome =
+        Boolean(essNomeNorm && essNomeNorm.length >= 3) &&
+        (itNorm.includes(essNomeNorm) || essNomeNorm.includes(itNorm));
+      const matchesInsp =
+        Boolean(inspNorm && inspNorm.length >= 3) &&
+        (itNorm.includes(inspNorm) || inspNorm.includes(itNorm));
+
+      if (matchesKey || matchesNome || matchesInsp) {
+        pushSource(it.nome, 'Essência', compra);
+      }
+    }
+  }
+
+  // 2) Match base & formula ingredients from Insumos (never bottles/frascos/packaging)
+  const seenBaseIng = new Set<string>();
+  for (const compra of ordenadas) {
+    if (results.length >= 20) break;
+    const itens = normalizarItensCompra(compra);
+    for (const it of itens) {
+      if (results.length >= 20) break;
+      if (it.categoria !== 'base' && it.categoria !== 'outros') continue;
+
+      const itNorm = normalizarTexto(it.nome);
+      if (!itNorm) continue;
+
+      const matchesLinked = linkedBaseItemKeys.has(itNorm);
+      const matchesByText = baseIngredientesNorm.some(
+        (b) =>
+          b.length >= 3 && (itNorm.includes(b) || b.includes(itNorm))
+      );
+      const matchesByKeyword = INGREDIENTES_BASE_PADRAO.some((ing) => {
+        const baseUsesIng = baseIngredientesNorm.some((b) =>
+          textoCorrespondeKeywords(b, ing.keywords)
+        );
+        return baseUsesIng && textoCorrespondeKeywords(itNorm, ing.keywords);
+      });
+
+      if (matchesLinked || matchesByText || matchesByKeyword) {
+        if (!seenBaseIng.has(itNorm)) {
+          seenBaseIng.add(itNorm);
+          pushSource(it.nome, 'Insumo', compra);
+        }
+      }
+    }
+  }
+
+  // 3) Fallback: if no specific base ingredient matched, include latest 'base' category purchases
+  const hasInsumoEntry = results.some((r) => r.categoria === 'Insumo');
+  if (!hasInsumoEntry) {
+    for (const compra of ordenadas) {
+      if (results.length >= 20) break;
+      const itens = normalizarItensCompra(compra);
+      for (const it of itens) {
+        if (results.length >= 20) break;
+        if (it.categoria !== 'base') continue;
+        const itNorm = normalizarTexto(it.nome);
+        if (!itNorm || seenBaseIng.has(itNorm)) continue;
+        seenBaseIng.add(itNorm);
+        pushSource(it.nome, 'Insumo', compra);
+      }
+    }
+  }
+
+  return results.slice(0, 20);
 }

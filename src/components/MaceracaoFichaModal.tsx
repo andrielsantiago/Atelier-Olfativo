@@ -7,6 +7,7 @@ import {
   Link2,
   Link2Off,
   Plus,
+  RefreshCw,
   RotateCcw,
   Share2,
   Trash2,
@@ -28,6 +29,7 @@ import {
 import {
   buildSharedFichaUrl,
   concludeMaceracao,
+  refreshSharedMaceracaoFicha,
   reopenMaceracao,
   revokeMaceracaoShare,
   shareMaceracaoFicha,
@@ -44,6 +46,7 @@ import {
 interface MaceracaoFichaModalProps {
   record: MaceracaoRecord | null;
   uid: string;
+  autorNome?: string;
   compras: InsumoCompra[];
   costConfig: CostProductionConfig;
   onClose: () => void;
@@ -70,6 +73,7 @@ function formatFichaActionError(err: unknown, fallback: string): string {
 export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   record,
   uid,
+  autorNome,
   compras,
   costConfig,
   onClose,
@@ -83,6 +87,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareRefreshed, setShareRefreshed] = useState(false);
   const [confirmDeleteEntryIdx, setConfirmDeleteEntryIdx] = useState<number | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -218,7 +223,11 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     setActionError(null);
     setShareBusy(true);
     try {
-      const token = await shareMaceracaoFicha(uid, record);
+      const token = await shareMaceracaoFicha(uid, record, {
+        autorNome,
+        compras,
+        costConfig,
+      });
       const url = buildSharedFichaUrl(token);
       try {
         await navigator.clipboard.writeText(url);
@@ -230,6 +239,26 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     } catch (err: unknown) {
       setActionError(
         formatFichaActionError(err, 'Não foi possível gerar o link da ficha.')
+      );
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleRefreshShare = async () => {
+    setActionError(null);
+    setShareBusy(true);
+    try {
+      await refreshSharedMaceracaoFicha(uid, record, {
+        autorNome,
+        compras,
+        costConfig,
+      });
+      setShareRefreshed(true);
+      setTimeout(() => setShareRefreshed(false), 2500);
+    } catch (err: unknown) {
+      setActionError(
+        formatFichaActionError(err, 'Não foi possível atualizar os dados da ficha compartilhada.')
       );
     } finally {
       setShareBusy(false);
@@ -253,6 +282,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     try {
       await revokeMaceracaoShare(uid, record.id, record.shareToken);
       setShareCopied(false);
+      setShareRefreshed(false);
     } catch (err: unknown) {
       setActionError(formatFichaActionError(err, 'Não foi possível revogar o link.'));
     } finally {
@@ -336,7 +366,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               <div className="space-y-2.5">
                 <p className="text-xs text-[#bbbbbb] leading-relaxed">
                   Link somente leitura ativo para{' '}
-                  <strong className="text-[#f5d97a]">&ldquo;{record.insp}&rdquo;</strong>. O nome do seu perfume e contatos privados do fornecedor não são expostos.
+                  <strong className="text-[#f5d97a]">&ldquo;{record.insp}&rdquo;</strong>. Exibe seu nome, a fórmula, notas e os links/vendedores de essência e insumos — sem custos, frascos ou quantidade produzida.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
@@ -379,6 +409,15 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   )}
                   <button
                     type="button"
+                    onClick={handleRefreshShare}
+                    disabled={shareBusy}
+                    className="px-3.5 py-2 rounded-xl border border-[#c9a227]/60 bg-[#c9a227]/12 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all duration-150"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    {shareRefreshed ? 'Atualizado!' : 'Atualizar Ficha'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleRevokeShare}
                     disabled={shareBusy}
                     className="px-3.5 py-2 rounded-xl border border-[#c94a4a]/70 bg-[#c94a4a]/15 text-xs font-semibold text-[#ff6b6b] hover:bg-[#c94a4a] hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all duration-150"
@@ -391,7 +430,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
             ) : (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-[#999999] leading-relaxed">
-                  Gere um link somente leitura para compartilhar a fórmula, notas e diário. Você pode revogar o acesso a qualquer momento.
+                  Gere um link somente leitura com seu nome, fórmula, notas, diário e links/vendedores de essência e insumos (sem custos, frascos ou quantidades).
                 </p>
                 <button
                   type="button"

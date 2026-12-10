@@ -138,18 +138,33 @@ export interface MaceracaoRecord {
   updatedAt: string;
 }
 
+export interface SharedInsumoSource {
+  item: string;
+  categoria: string;
+  fornecedor: string;
+  link: string;
+  whatsapp: string;
+}
+
 export interface SharedFichaRecord {
   shareToken: string;
   macId: string;
+  autorNome: string;
   numeroLote: string;
   insp: string;
   genero: GeneroPerfume;
+  essenciaNome: string;
   casaEssencia: string;
   concentracao: string;
   volumeLote: string;
   essenciaLoteMl: number;
   modoCalculoLote: 'essencia' | 'lote';
   manipulado: ManipuladoPor;
+  tipoOnde: TipoFornecedor;
+  linkSite: string;
+  nomeVendedor: string;
+  whatsappVendedor: string;
+  fornecedoresInsumos: SharedInsumoSource[];
   baseId: string;
   baseNome: string;
   baseDetalhes: string;

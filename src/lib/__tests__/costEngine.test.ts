@@ -6,6 +6,7 @@ import {
   calcularDiasMac,
   construirIndiceItensInsumo,
   criarConfigCustosPadrao,
+  extrairFontesCompartilhaveis,
   gerarCsvInsumos,
   gerarProximoNumeroLoteMac,
   listarEmbalagensExtrasInsumos,
@@ -357,5 +358,91 @@ describe('latest price selection across purchases', () => {
     expect(perfCalc.tamanhos[50].custoLiquido).toBeCloseTo(25.2, 5);
     expect(perfCalc.tamanhos[50].custoEmbalagem).toBeCloseTo(11.5, 5);
     expect(perfCalc.tamanhos[50].total).toBeCloseTo(36.7, 5);
+  });
+});
+
+describe('extrairFontesCompartilhaveis', () => {
+  it('extracts matching essence and base supply links/whatsapp without exposing bottles or prices', () => {
+    const compras: InsumoCompra[] = [
+      {
+        id: 'cmp_base',
+        fornecedor: 'Química Central',
+        dataCompra: '2026-11-05',
+        link: 'https://quimica.example.com',
+        whatsapp: '(11) 98888-7777',
+        itens: [
+          { nome: 'Álcool 96 GL', categoria: 'base', quantidade: '1L', valor: 55 },
+          { nome: 'Frasco 50ml', categoria: 'frasco', quantidade: '10un', valor: 90 },
+        ],
+        frete: 0,
+        desconto: 0,
+        subtotalItens: 145,
+        valor: 145,
+        formaPagamento: 'pix',
+        cartaoBanco: '',
+        cartaoModalidade: '',
+        parcelas: 1,
+        nome: 'Base',
+        categoria: 'base',
+        quantidade: '1L',
+        obs: '',
+        createdAt: '2026-11-05T10:00:00.000Z',
+        updatedAt: '2026-11-05T10:00:00.000Z',
+      },
+      {
+        id: 'cmp_ess',
+        fornecedor: 'Casa Paris',
+        dataCompra: '2026-11-08',
+        link: 'https://paris.example.com/bleu',
+        whatsapp: '',
+        itens: [
+          { nome: 'Essência Bleu Luxe', categoria: 'essencia', quantidade: '100ml', valor: 120 },
+          { nome: 'Essência Outra', categoria: 'essencia', quantidade: '100ml', valor: 99 },
+        ],
+        frete: 0,
+        desconto: 0,
+        subtotalItens: 219,
+        valor: 219,
+        formaPagamento: 'pix',
+        cartaoBanco: '',
+        cartaoModalidade: '',
+        parcelas: 1,
+        nome: 'Essencia',
+        categoria: 'essencia',
+        quantidade: '100ml',
+        obs: '',
+        createdAt: '2026-11-08T10:00:00.000Z',
+        updatedAt: '2026-11-08T10:00:00.000Z',
+      },
+    ];
+
+    const fontes = extrairFontesCompartilhaveis(
+      {
+        essenciaInsumoKey: 'essencia bleu luxe',
+        essenciaNome: 'Essência Bleu Luxe',
+        insp: 'Bleu de Chanel',
+        baseId: 'clean-nickson',
+        baseDetalhes: '93% Álcool 96 GL\n5% Água Deionizada',
+      },
+      compras
+    );
+
+    expect(fontes).toHaveLength(2);
+    expect(fontes[0]).toEqual({
+      item: 'Essência Bleu Luxe',
+      categoria: 'Essência',
+      fornecedor: 'Casa Paris',
+      link: 'https://paris.example.com/bleu',
+      whatsapp: '',
+    });
+    expect(fontes[1]).toEqual({
+      item: 'Álcool 96 GL',
+      categoria: 'Insumo',
+      fornecedor: 'Química Central',
+      link: 'https://quimica.example.com',
+      whatsapp: '11988887777',
+    });
+    expect(fontes.some((f) => f.item.includes('Frasco'))).toBe(false);
+    expect(fontes.some((f) => f.item.includes('Outra'))).toBe(false);
   });
 });

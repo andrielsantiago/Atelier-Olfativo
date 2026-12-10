@@ -19,7 +19,9 @@ import {
 import { OperationType, auth, db, handleFirestoreError } from './firebase';
 import {
   criarConfigCustosPadrao,
+  extrairFontesCompartilhaveis,
   garantirConfigCustos,
+  safeExternalUrl,
   toInputDateUTC,
 } from './costEngine';
 import {
@@ -30,6 +32,7 @@ import {
   InsumoCompra,
   MaceracaoRecord,
   SharedFichaRecord,
+  SharedInsumoSource,
   TamanhoML,
   UserRole,
 } from '../types/atelier';
@@ -828,10 +831,17 @@ export type MaceracaoInput = Omit<
   | 'updatedAt'
 >;
 
+export interface ShareFichaContext {
+  autorNome?: string;
+  compras?: InsumoCompra[];
+  costConfig?: CostProductionConfig | null;
+}
+
 export async function saveMaceracao(
   uid: string,
   input: MaceracaoInput,
-  existingRecord?: MaceracaoRecord | null
+  existingRecord?: MaceracaoRecord | null,
+  shareContext?: ShareFichaContext
 ): Promise<string> {
   const id = existingRecord?.id || generateDocId('mac');
   const path = `users/${uid}/maceracoes/${id}`;
@@ -915,16 +925,24 @@ export async function saveMaceracao(
         const shareRef = doc(db, 'sharedFichas', existingRecord.shareToken);
         const shareSnap = await getDoc(shareRef);
         if (shareSnap.exists()) {
-          await updateDoc(shareRef, {
+          const shareUpdate: Record<string, unknown> = {
             numeroLote: mutableFields.numeroLote,
             insp: mutableFields.insp || mutableFields.nome || 'Criação Autoral',
             genero: mutableFields.genero,
+            essenciaNome: mutableFields.essenciaNome || mutableFields.nome || mutableFields.insp,
             casaEssencia: mutableFields.casaEssencia,
             concentracao: mutableFields.concentracao || '25',
-            volumeLote: mutableFields.volumeLote || '100',
-            essenciaLoteMl: mutableFields.essenciaLoteMl,
+            volumeLote: '',
+            essenciaLoteMl: 0,
             modoCalculoLote: mutableFields.modoCalculoLote,
             manipulado: mutableFields.manipulado,
+            tipoOnde: mutableFields.tipoOnde,
+            linkSite:
+              mutableFields.tipoOnde === 'site'
+                ? safeExternalUrl(mutableFields.linkSite).slice(0, 320)
+                : '',
+            nomeVendedor: mutableFields.nomeVendedor,
+            whatsappVendedor: mutableFields.whatsappVendedor,
             baseId: mutableFields.baseId || 'clean-nickson',
             baseNome: mutableFields.baseNome,
             baseDetalhes: mutableFields.baseDetalhes,
@@ -938,7 +956,25 @@ export async function saveMaceracao(
             notaMedia: mutableFields.notaMedia,
             feedback: mutableFields.feedback,
             updatedAt: serverTimestamp(),
-          });
+          };
+          if (shareContext?.autorNome?.trim()) {
+            shareUpdate.autorNome = shareContext.autorNome.trim().slice(0, 120);
+          }
+          if (shareContext?.compras) {
+            shareUpdate.fornecedoresInsumos = extrairFontesCompartilhaveis(
+              {
+                essenciaInsumoKey: mutableFields.essenciaInsumoKey,
+                essenciaNome: mutableFields.essenciaNome,
+                insp: mutableFields.insp,
+                baseId: mutableFields.baseId,
+                baseDetalhes: mutableFields.baseDetalhes,
+                ingredientesCustom: mutableFields.ingredientesCustom,
+              },
+              shareContext.compras,
+              shareContext.costConfig
+            );
+          }
+          await updateDoc(shareRef, stripUndefinedDeep(shareUpdate));
         }
       }
     } else {
@@ -1112,12 +1148,12 @@ export function buildSharedFichaUrl(shareToken: string): string {
   return `${window.location.origin}${window.location.pathname}?ficha=${encodeURIComponent(shareToken)}`;
 }
 
-export async function shareMaceracaoFicha(
+function buildSharedPayloadFromRecord(
   uid: string,
-  record: MaceracaoRecord
-): Promise<string> {
-  const shareToken = generateDocId('shr');
-  const path = `sharedFichas/${shareToken}`;
+  record: MaceracaoRecord,
+  shareContext?: ShareFichaContext,
+  isCreate = true
+) {
   const dateObj = new Date(`${toInputDateUTC(record.dataInicio)}T00:00:00Z`);
 
   const cleanDiario = (record.diario || []).slice(0, 100).map((d) => ({
@@ -1133,20 +1169,45 @@ export async function shareMaceracaoFicha(
       ? record.genero
       : 'compartilhado';
 
-  const payload = stripUndefinedDeep({
-    ownerId: uid,
-    macId: record.id,
+  const tipoOndeClean =
+    record.tipoOnde === 'site' || record.tipoOnde === 'vendedor'
+      ? record.tipoOnde
+      : '';
+
+  const fontes = shareContext?.compras
+    ? extrairFontesCompartilhaveis(record, shareContext.compras, shareContext.costConfig)
+    : [];
+
+  const baseFields = {
+    autorNome: String(shareContext?.autorNome || '').trim().slice(0, 120),
     numeroLote: (record.numeroLote || '').trim().slice(0, 30),
-    insp: (record.insp || record.nome || 'Criação Autoral').trim().slice(0, 120) || 'Criação Autoral',
+    insp:
+      (record.insp || record.nome || 'Criação Autoral').trim().slice(0, 120) ||
+      'Criação Autoral',
     genero: generoClean,
+    essenciaNome: (record.essenciaNome || record.nome || record.insp || '')
+      .trim()
+      .slice(0, 160),
     casaEssencia: (record.casaEssencia || '').trim().slice(0, 120),
     concentracao: (record.concentracao || '').trim().slice(0, 20) || '25',
-    volumeLote:
-      (record.volumeLote || '').trim().slice(0, 40) ||
-      (record.essenciaLoteMl > 0 ? String(record.essenciaLoteMl) : '100'),
-    essenciaLoteMl: clampNum(record.essenciaLoteMl, 0, 1000000),
+    volumeLote: '',
+    essenciaLoteMl: 0,
     modoCalculoLote: record.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
     manipulado: record.manipulado === 'peso' ? 'peso' : 'volume',
+    tipoOnde: tipoOndeClean,
+    linkSite:
+      tipoOndeClean === 'site'
+        ? safeExternalUrl(record.linkSite || '').slice(0, 320)
+        : '',
+    nomeVendedor:
+      tipoOndeClean === 'vendedor'
+        ? (record.nomeVendedor || '').trim().slice(0, 120)
+        : '',
+    whatsappVendedor:
+      tipoOndeClean === 'vendedor'
+        ? (record.whatsappVendedor || '').replace(/\D/g, '').slice(0, 20)
+        : '',
+    fornecedoresInsumos: fontes,
     baseId: (record.baseId || '').trim().slice(0, 60) || 'clean-nickson',
     baseNome: (record.baseNome || '').trim().slice(0, 120),
     baseDetalhes: (record.baseDetalhes || '').trim().slice(0, 1200),
@@ -1173,9 +1234,28 @@ export async function shareMaceracaoFicha(
       record.diasMaceradosFinal !== null && record.diasMaceradosFinal !== undefined
         ? clampInt(record.diasMaceradosFinal, 0, 36500)
         : null,
-    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
+  };
+
+  if (isCreate) {
+    return stripUndefinedDeep({
+      ownerId: uid,
+      macId: record.id,
+      ...baseFields,
+      createdAt: serverTimestamp(),
+    });
+  }
+  return stripUndefinedDeep(baseFields);
+}
+
+export async function shareMaceracaoFicha(
+  uid: string,
+  record: MaceracaoRecord,
+  shareContext?: ShareFichaContext
+): Promise<string> {
+  const shareToken = generateDocId('shr');
+  const path = `sharedFichas/${shareToken}`;
+  const payload = buildSharedPayloadFromRecord(uid, record, shareContext, true);
 
   try {
     const batch = writeBatch(db);
@@ -1196,6 +1276,29 @@ export async function shareMaceracaoFicha(
     return shareToken;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function refreshSharedMaceracaoFicha(
+  uid: string,
+  record: MaceracaoRecord,
+  shareContext?: ShareFichaContext
+): Promise<string> {
+  if (!record.shareToken || !/^[a-zA-Z0-9_-]{1,128}$/.test(record.shareToken)) {
+    return shareMaceracaoFicha(uid, record, shareContext);
+  }
+  const path = `sharedFichas/${record.shareToken}`;
+  try {
+    const shareRef = doc(db, 'sharedFichas', record.shareToken);
+    const snap = await getDoc(shareRef);
+    if (!snap.exists() || snap.data()?.ownerId !== uid) {
+      return shareMaceracaoFicha(uid, record, shareContext);
+    }
+    const updatePayload = buildSharedPayloadFromRecord(uid, record, shareContext, false);
+    await updateDoc(shareRef, updatePayload);
+    return record.shareToken;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -1245,19 +1348,44 @@ export async function getSharedFichaByToken(
       : 'compartilhado';
   const resultado: SharedFichaRecord['resultado'] =
     r.resultado === 'aprovado' || r.resultado === 'reprovado' ? r.resultado : '';
+  const tipoOnde: SharedFichaRecord['tipoOnde'] =
+    r.tipoOnde === 'site' || r.tipoOnde === 'vendedor' ? r.tipoOnde : '';
+
+  const fornecedoresInsumos: SharedInsumoSource[] = Array.isArray(r.fornecedoresInsumos)
+    ? r.fornecedoresInsumos
+        .slice(0, 20)
+        .map((src: Record<string, unknown>) => ({
+          item: String(src?.item || '').trim().slice(0, 120),
+          categoria: String(src?.categoria || 'Insumo').trim().slice(0, 40),
+          fornecedor: String(src?.fornecedor || '').trim().slice(0, 120),
+          link: safeExternalUrl(String(src?.link || '')).slice(0, 320),
+          whatsapp: String(src?.whatsapp || '').replace(/\D/g, '').slice(0, 20),
+        }))
+        .filter((s) => Boolean(s.item && (s.fornecedor || s.link || s.whatsapp)))
+    : [];
 
   return {
     shareToken: snap.id,
     macId: String(r.macId || ''),
+    autorNome: String(r.autorNome || '').trim(),
     numeroLote: String(r.numeroLote || ''),
     insp: String(r.insp || ''),
     genero,
+    essenciaNome: String(r.essenciaNome || '').trim(),
     casaEssencia: String(r.casaEssencia || ''),
     concentracao: String(r.concentracao || ''),
     volumeLote: String(r.volumeLote || ''),
     essenciaLoteMl: Number(r.essenciaLoteMl || 0),
     modoCalculoLote: r.modoCalculoLote === 'lote' ? 'lote' : 'essencia',
     manipulado: r.manipulado === 'peso' ? 'peso' : 'volume',
+    tipoOnde,
+    linkSite: tipoOnde === 'site' ? safeExternalUrl(String(r.linkSite || '')) : '',
+    nomeVendedor: tipoOnde === 'vendedor' ? String(r.nomeVendedor || '').trim() : '',
+    whatsappVendedor:
+      tipoOnde === 'vendedor'
+        ? String(r.whatsappVendedor || '').replace(/\D/g, '')
+        : '',
+    fornecedoresInsumos,
     baseId: String(r.baseId || ''),
     baseNome: String(r.baseNome || ''),
     baseDetalhes: String(r.baseDetalhes || ''),
