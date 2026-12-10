@@ -16,7 +16,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { OperationType, db, handleFirestoreError } from './firebase';
+import { OperationType, auth, db, handleFirestoreError } from './firebase';
 import {
   criarConfigCustosPadrao,
   garantirConfigCustos,
@@ -454,7 +454,9 @@ export function subscribeAtelierData(
         where('ownerId', '==', uid)
       ),
       (snap) => {
+        if (auth.currentUser?.uid !== uid) return;
         const list: InsumoCompra[] = snap.docs
+          .filter((d) => d.data()?.ownerId === uid)
           .map((d) => {
             const r = d.data();
             const dataCompraIso = toIsoString(r.dataCompra);
@@ -520,7 +522,9 @@ export function subscribeAtelierData(
         where('ownerId', '==', uid)
       ),
       (snap) => {
-        const defaultDoc = snap.docs.find((d) => d.id === 'default') || snap.docs[0];
+        if (auth.currentUser?.uid !== uid) return;
+        const ownedDocs = snap.docs.filter((d) => d.data()?.ownerId === uid);
+        const defaultDoc = ownedDocs.find((d) => d.id === 'default') || ownedDocs[0];
         if (!defaultDoc) {
           callbacks.onCostConfig(criarConfigCustosPadrao());
           return;
@@ -554,7 +558,9 @@ export function subscribeAtelierData(
         where('ownerId', '==', uid)
       ),
       (snap) => {
+        if (auth.currentUser?.uid !== uid) return;
         const list: MaceracaoRecord[] = snap.docs
+          .filter((d) => d.data()?.ownerId === uid)
           .map((d) => {
             const r = d.data();
             const rawTams: TamanhoML[] = Array.isArray(r.tamanhosCatalogo)

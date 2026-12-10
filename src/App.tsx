@@ -129,32 +129,57 @@ function AppShell() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const authSeqRef = useRef(0);
+  const lastAuthUidRef = useRef<string | null>(null);
+
+  const resetWorkspaceState = () => {
+    setTab(null);
+    setInsumosSubTab('compras');
+    setCompras([]);
+    setCostConfig(criarConfigCustosPadrao());
+    setMaceracoes([]);
+    setMacModalOpen(false);
+    setEditingMac(null);
+    setDuplicateMac(null);
+    setSimulatorSeed(null);
+    setFichaMacId(null);
+    setCompraModalOpen(false);
+    setEditingCompra(null);
+    setRepeatCompra(null);
+  };
+
   useEffect(() => {
     let unsubProfile: (() => void) | null = null;
     let active = true;
 
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      const seq = ++authSeqRef.current;
+
       if (unsubProfile) {
         unsubProfile();
         unsubProfile = null;
       }
 
       if (!fbUser) {
+        lastAuthUidRef.current = null;
         if (!active) return;
         setUser(null);
-        setTab(null);
-        setCompras([]);
-        setCostConfig(criarConfigCustosPadrao());
-        setMaceracoes([]);
+        resetWorkspaceState();
         setLoadingData(false);
         setAuthReady(true);
         return;
       }
 
+      if (lastAuthUidRef.current !== fbUser.uid) {
+        lastAuthUidRef.current = fbUser.uid;
+        resetWorkspaceState();
+        setUser(null);
+      }
+
       setSyncError(null);
       try {
         const profile = await ensureUserProfile(fbUser);
-        if (!active) return;
+        if (!active || authSeqRef.current !== seq) return;
         setUser(profile);
         setAuthReady(true);
 
@@ -162,7 +187,7 @@ function AppShell() {
           fbUser.uid,
           fbUser.email || '',
           (patch) => {
-            if (!active) return;
+            if (!active || authSeqRef.current !== seq) return;
             setUser((prev) => (prev ? { ...prev, ...patch } : prev));
             if (patch.banned && patch.role !== 'super_admin') {
               setTab(null);
@@ -171,12 +196,12 @@ function AppShell() {
             }
           },
           (err) => {
-            if (!active) return;
+            if (!active || authSeqRef.current !== seq) return;
             setSyncError(err.message);
           }
         );
       } catch (err: any) {
-        if (!active) return;
+        if (!active || authSeqRef.current !== seq) return;
         setSyncError(err?.message || 'Erro ao inicializar sessão no Firebase.');
         setLoadingData(false);
         setAuthReady(true);
@@ -193,14 +218,16 @@ function AppShell() {
   const isUserBanned = Boolean(user && user.banned && user.role !== 'super_admin');
 
   useEffect(() => {
+    setCompras([]);
+    setCostConfig(criarConfigCustosPadrao());
+    setMaceracoes([]);
+
     if (!user?.uid || isUserBanned) {
-      setCompras([]);
-      setCostConfig(criarConfigCustosPadrao());
-      setMaceracoes([]);
       setLoadingData(false);
       return;
     }
 
+    const activeUid = user.uid;
     setLoadingData(true);
     let comprasLoaded = false;
     let macLoaded = false;
@@ -208,19 +235,25 @@ function AppShell() {
       if (comprasLoaded && macLoaded) setLoadingData(false);
     };
 
-    const unsubData = subscribeAtelierData(user.uid, {
+    const unsubData = subscribeAtelierData(activeUid, {
       onCompras: (items) => {
+        if (auth.currentUser?.uid !== activeUid) return;
         setCompras(items);
         comprasLoaded = true;
         markDone();
       },
-      onCostConfig: setCostConfig,
+      onCostConfig: (cfg) => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setCostConfig(cfg);
+      },
       onMaceracoes: (items) => {
+        if (auth.currentUser?.uid !== activeUid) return;
         setMaceracoes(items);
         macLoaded = true;
         markDone();
       },
       onError: (err) => {
+        if (auth.currentUser?.uid !== activeUid) return;
         setSyncError(err.message);
         setLoadingData(false);
       },
@@ -326,8 +359,11 @@ function AppShell() {
   };
 
   const handleLogout = async () => {
+    authSeqRef.current += 1;
+    lastAuthUidRef.current = null;
+    resetWorkspaceState();
+    setUser(null);
     await signOut(auth);
-    setTab(null);
   };
 
   const handleExitSharedFicha = () => {
@@ -385,17 +421,24 @@ function AppShell() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0d0d0d] text-[#eeeeee] flex flex-col">
+    <div key={user.uid} className="min-h-screen bg-[#0d0d0d] text-[#eeeeee] flex flex-col">
       {/* Compact Panel Header */}
       <header className="sticky top-0 z-40 bg-[#0d0d0d]/95 backdrop-blur-sm border-b border-[#d4af37]/25 no-print">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => selectSection(null, { scrollOnMobile: false })}
-            className="font-serif text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Bancada Olfativa
-          </button>
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => selectSection(null, { scrollOnMobile: false })}
+              className="font-serif text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer block"
+            >
+              Bancada Olfativa
+            </button>
+            {user.email && (
+              <span className="md:hidden block truncate max-w-[180px] text-[10px] text-[#999999] -mt-0.5">
+                {user.email}
+              </span>
+            )}
+          </div>
 
           <nav className="hidden md:flex items-center gap-7 text-[13px] font-semibold tracking-tight">
             {navItems.map((item) => (
@@ -415,9 +458,16 @@ function AppShell() {
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline truncate max-w-[160px] text-xs font-medium text-[#f5d97a]">
-              {user.name}
-            </span>
+            <div className="hidden sm:flex flex-col items-end max-w-[190px]">
+              <span className="truncate w-full text-right text-xs font-medium text-[#f5d97a]">
+                {user.name}
+              </span>
+              {user.email && (
+                <span className="truncate w-full text-right text-[10px] text-[#888888]">
+                  {user.email}
+                </span>
+              )}
+            </div>
             {canAccessAdmin && (
               <button
                 type="button"
