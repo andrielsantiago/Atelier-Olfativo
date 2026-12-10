@@ -8,10 +8,13 @@ import {
   Package,
   PlusCircle,
   Receipt,
+  Shield,
   ShoppingBag,
   SlidersHorizontal,
 } from 'lucide-react';
+import { AdminPanelView } from './components/AdminPanelView';
 import { AuthView } from './components/AuthView';
+import { BannedView } from './components/BannedView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InsumoCompraModal } from './components/InsumoCompraModal';
 import { InsumosView } from './components/InsumosView';
@@ -31,6 +34,7 @@ import {
   AppUserProfile,
   ensureUserProfile,
   subscribeAtelierData,
+  subscribeCurrentUserProfile,
 } from './lib/atelierFirestore';
 import {
   CostProductionConfig,
@@ -42,7 +46,7 @@ import cardMaceracaoImg from './assets/images/figura_card_maceracao_179611267557
 import cardInsumosImg from './assets/images/figura_card_insumos_1796112676203.jpg';
 import cardSimuladorImg from './assets/images/figura_card_simulador_1796112676116.jpg';
 
-type AppTab = 'maceracao' | 'insumos' | 'simulador';
+type AppTab = 'maceracao' | 'insumos' | 'simulador' | 'admin';
 
 interface PanelCardFigureProps {
   src: string;
@@ -126,18 +130,19 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    let unsubData: (() => void) | null = null;
+    let unsubProfile: (() => void) | null = null;
     let active = true;
 
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
-      if (unsubData) {
-        unsubData();
-        unsubData = null;
+      if (unsubProfile) {
+        unsubProfile();
+        unsubProfile = null;
       }
 
       if (!fbUser) {
         if (!active) return;
         setUser(null);
+        setTab(null);
         setCompras([]);
         setCostConfig(criarConfigCustosPadrao());
         setMaceracoes([]);
@@ -146,7 +151,6 @@ function AppShell() {
         return;
       }
 
-      setLoadingData(true);
       setSyncError(null);
       try {
         const profile = await ensureUserProfile(fbUser);
@@ -154,29 +158,23 @@ function AppShell() {
         setUser(profile);
         setAuthReady(true);
 
-        let comprasLoaded = false;
-        let macLoaded = false;
-        const markDone = () => {
-          if (comprasLoaded && macLoaded) setLoadingData(false);
-        };
-
-        unsubData = subscribeAtelierData(fbUser.uid, {
-          onCompras: (items) => {
-            setCompras(items);
-            comprasLoaded = true;
-            markDone();
+        unsubProfile = subscribeCurrentUserProfile(
+          fbUser.uid,
+          fbUser.email || '',
+          (patch) => {
+            if (!active) return;
+            setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+            if (patch.banned && patch.role !== 'super_admin') {
+              setTab(null);
+            } else if (patch.role === 'user') {
+              setTab((prevTab) => (prevTab === 'admin' ? null : prevTab));
+            }
           },
-          onCostConfig: setCostConfig,
-          onMaceracoes: (items) => {
-            setMaceracoes(items);
-            macLoaded = true;
-            markDone();
-          },
-          onError: (err) => {
+          (err) => {
+            if (!active) return;
             setSyncError(err.message);
-            setLoadingData(false);
-          },
-        });
+          }
+        );
       } catch (err: any) {
         if (!active) return;
         setSyncError(err?.message || 'Erro ao inicializar sessão no Firebase.');
@@ -188,9 +186,50 @@ function AppShell() {
     return () => {
       active = false;
       unsubAuth();
-      if (unsubData) unsubData();
+      if (unsubProfile) unsubProfile();
     };
   }, []);
+
+  const isUserBanned = Boolean(user && user.banned && user.role !== 'super_admin');
+
+  useEffect(() => {
+    if (!user?.uid || isUserBanned) {
+      setCompras([]);
+      setCostConfig(criarConfigCustosPadrao());
+      setMaceracoes([]);
+      setLoadingData(false);
+      return;
+    }
+
+    setLoadingData(true);
+    let comprasLoaded = false;
+    let macLoaded = false;
+    const markDone = () => {
+      if (comprasLoaded && macLoaded) setLoadingData(false);
+    };
+
+    const unsubData = subscribeAtelierData(user.uid, {
+      onCompras: (items) => {
+        setCompras(items);
+        comprasLoaded = true;
+        markDone();
+      },
+      onCostConfig: setCostConfig,
+      onMaceracoes: (items) => {
+        setMaceracoes(items);
+        macLoaded = true;
+        markDone();
+      },
+      onError: (err) => {
+        setSyncError(err.message);
+        setLoadingData(false);
+      },
+    });
+
+    return () => {
+      unsubData();
+    };
+  }, [user?.uid, isUserBanned]);
 
   const fichaRecord = useMemo(
     () => (fichaMacId ? maceracoes.find((m) => m.id === fichaMacId) || null : null),
@@ -325,10 +364,24 @@ function AppShell() {
     return <AuthView />;
   }
 
+  if (user.banned && user.role !== 'super_admin') {
+    return (
+      <BannedView
+        userName={user.name}
+        userEmail={user.email}
+        reason={user.bannedReason}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  const canAccessAdmin = user.role === 'super_admin' || user.role === 'admin';
+
   const navItems: Array<{ id: AppTab; label: string }> = [
     { id: 'maceracao', label: 'Maceração' },
     { id: 'insumos', label: 'Insumos' },
     { id: 'simulador', label: 'Simulador' },
+    ...(canAccessAdmin ? [{ id: 'admin' as AppTab, label: 'Admin' }] : []),
   ];
 
   return (
@@ -365,6 +418,20 @@ function AppShell() {
             <span className="hidden sm:inline truncate max-w-[160px] text-xs font-medium text-[#f5d97a]">
               {user.name}
             </span>
+            {canAccessAdmin && (
+              <button
+                type="button"
+                onClick={() => selectSection('admin')}
+                className={`md:hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  tab === 'admin'
+                    ? 'border-[#c9a227] bg-[#c9a227] text-[#0d0d0d]'
+                    : 'border-[#c9a227]/60 bg-[#c9a227]/12 text-[#f5d97a] hover:bg-[#c9a227]/25'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={openNewMaceracao}
@@ -619,6 +686,41 @@ function AppShell() {
               </div>
             </button>
           </div>
+
+          {canAccessAdmin && (
+            <button
+              type="button"
+              onClick={() => selectSection('admin')}
+              className={`w-full rounded-xl border px-4 py-3 flex items-center justify-between gap-4 text-left transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:-translate-y-0.5 cursor-pointer ${
+                tab === 'admin'
+                  ? 'border-[#c9a227] bg-gradient-to-r from-[#c9a227]/18 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
+                  : 'border-[#c9a227]/35 bg-[#151515] hover:border-[#c9a227]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl border border-[#c9a227]/45 bg-[#111111] flex items-center justify-center shrink-0">
+                  <Shield className="w-5 h-5 text-[#f5d97a]" />
+                </div>
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs sm:text-[13px] font-bold tracking-wide ${
+                      tab === 'admin' ? 'text-white' : 'text-[#f5d97a]'
+                    }`}
+                  >
+                    Painel Admin · Controle de Usuários
+                  </span>
+                  <span className="block text-[11px] text-[#999999] leading-snug mt-0.5">
+                    {user.role === 'super_admin'
+                      ? 'Super Admin: promova Admins e gerencie banimentos de contas'
+                      : 'Admin: gerencie usuários ativos e banimentos'}
+                  </span>
+                </div>
+              </div>
+              <span className="shrink-0 px-2.5 py-1 rounded-lg border border-[#c9a227]/50 bg-[#c9a227]/12 text-[11px] font-bold text-[#f5d97a] whitespace-nowrap">
+                {user.role === 'super_admin' ? 'Super Admin' : 'Admin'}
+              </span>
+            </button>
+          )}
         </section>
 
         {tab && (
@@ -662,6 +764,10 @@ function AppShell() {
                 }}
                 onUseInNewMaceracao={openFromSimulator}
               />
+            )}
+
+            {tab === 'admin' && canAccessAdmin && (
+              <AdminPanelView currentUser={user} />
             )}
           </div>
         )}

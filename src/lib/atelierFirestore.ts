@@ -6,6 +6,8 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -21,6 +23,7 @@ import {
   toInputDateUTC,
 } from './costEngine';
 import {
+  AdminUserSummary,
   CostProductionConfig,
   DiarioMacEntry,
   InsumoCategoriaId,
@@ -28,13 +31,23 @@ import {
   MaceracaoRecord,
   SharedFichaRecord,
   TamanhoML,
+  UserRole,
 } from '../types/atelier';
+
+export const SUPER_ADMIN_EMAIL = 'ewerton.andriel@gmail.com';
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return String(email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+}
 
 export interface AppUserProfile {
   uid: string;
   name: string;
   email: string;
   stockModuleEnabled: boolean;
+  role: UserRole;
+  banned: boolean;
+  bannedReason: string;
 }
 
 function toIsoString(val: unknown): string {
@@ -122,20 +135,47 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
       'Perfumista'
     ).slice(0, 120);
     const email = (user.email || '').slice(0, 200);
+    const superAdmin = isSuperAdminEmail(email);
 
     let stockModuleEnabled = true;
+    let banned = false;
+    let bannedReason = '';
+    let resolvedName = displayName;
 
     if (!snap.exists()) {
       await setDoc(userRef, {
         uid: user.uid,
         displayName,
         stockModuleEnabled: true,
+        role: superAdmin ? 'super_admin' : 'user',
+        banned: false,
+        bannedReason: '',
+        bannedBy: '',
+        bannedAt: null,
+        lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       const data = snap.data();
       stockModuleEnabled = Boolean(data.stockModuleEnabled);
+      resolvedName = String(data.displayName || displayName);
+      banned = superAdmin ? false : Boolean(data.banned);
+      bannedReason = superAdmin ? '' : String(data.bannedReason || '');
+
+      if (superAdmin && (data.role !== 'super_admin' || data.banned === true)) {
+        await updateDoc(userRef, {
+          role: 'super_admin',
+          banned: false,
+          lastSeenAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (!banned) {
+        await updateDoc(userRef, {
+          lastSeenAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
 
     const privRef = doc(db, 'users', user.uid, 'private', 'info');
@@ -146,15 +186,29 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
         email,
         updatedAt: serverTimestamp(),
       });
+    } else if (email && privSnap.data().email !== email) {
+      await updateDoc(privRef, {
+        email,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    let role: UserRole = superAdmin ? 'super_admin' : 'user';
+    if (!superAdmin) {
+      const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+      if (adminSnap.exists()) {
+        role = 'admin';
+      }
     }
 
     return {
       uid: user.uid,
-      name: snap.exists()
-        ? String(snap.data().displayName || displayName)
-        : displayName,
+      name: resolvedName,
       email,
       stockModuleEnabled,
+      role,
+      banned,
+      bannedReason,
     };
   } catch (error) {
     handleFirestoreError(
@@ -162,6 +216,222 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
       OperationType.WRITE,
       `${userPath} | ${privatePath}`
     );
+  }
+}
+
+export function subscribeCurrentUserProfile(
+  uid: string,
+  email: string,
+  onChange: (patch: {
+    name: string;
+    stockModuleEnabled: boolean;
+    role: UserRole;
+    banned: boolean;
+    bannedReason: string;
+  }) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const superAdmin = isSuperAdminEmail(email);
+  let latestUser: Record<string, unknown> | null = null;
+  let hasAdminDoc = false;
+
+  const emit = () => {
+    if (!latestUser) return;
+    const role: UserRole = superAdmin
+      ? 'super_admin'
+      : hasAdminDoc
+        ? 'admin'
+        : 'user';
+    onChange({
+      name: String(latestUser.displayName || email.split('@')[0] || 'Perfumista'),
+      stockModuleEnabled: Boolean(latestUser.stockModuleEnabled),
+      role,
+      banned: superAdmin ? false : Boolean(latestUser.banned),
+      bannedReason: superAdmin ? '' : String(latestUser.bannedReason || ''),
+    });
+  };
+
+  const unsubUser = onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      if (snap.exists()) {
+        latestUser = snap.data();
+        emit();
+      }
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+
+  const unsubAdmin = superAdmin
+    ? () => {}
+    : onSnapshot(
+        doc(db, 'admins', uid),
+        (snap) => {
+          hasAdminDoc = snap.exists();
+          emit();
+        },
+        () => {
+          hasAdminDoc = false;
+          emit();
+        }
+      );
+
+  return () => {
+    unsubUser();
+    unsubAdmin();
+  };
+}
+
+export async function fetchAdminUsersList(): Promise<AdminUserSummary[]> {
+  try {
+    const [usersSnap, adminsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(250))),
+      getDocs(query(collection(db, 'admins'), limit(250))),
+    ]);
+
+    const adminSet = new Set<string>(adminsSnap.docs.map((d) => d.id));
+
+    const rows = await Promise.all(
+      usersSnap.docs.map(async (uDoc) => {
+        const d = uDoc.data();
+        let email = '';
+        try {
+          const privSnap = await getDoc(
+            doc(db, 'users', uDoc.id, 'private', 'info')
+          );
+          if (privSnap.exists()) {
+            email = String(privSnap.data().email || '');
+          }
+        } catch {
+          email = '';
+        }
+
+        const isSuper = isSuperAdminEmail(email) || d.role === 'super_admin';
+        const role: UserRole = isSuper
+          ? 'super_admin'
+          : adminSet.has(uDoc.id)
+            ? 'admin'
+            : 'user';
+
+        return {
+          uid: uDoc.id,
+          displayName: String(d.displayName || 'Perfumista'),
+          email,
+          role,
+          banned: isSuper ? false : Boolean(d.banned),
+          bannedReason: isSuper ? '' : String(d.bannedReason || ''),
+          bannedBy: String(d.bannedBy || ''),
+          bannedAt: toOptionalIsoString(d.bannedAt),
+          stockModuleEnabled: Boolean(d.stockModuleEnabled),
+          lastSeenAt: toOptionalIsoString(d.lastSeenAt),
+          createdAt: toIsoString(d.createdAt),
+          updatedAt: toIsoString(d.updatedAt),
+        } satisfies AdminUserSummary;
+      })
+    );
+
+    const roleOrder: Record<UserRole, number> = {
+      super_admin: 0,
+      admin: 1,
+      user: 2,
+    };
+
+    return rows.sort((a, b) => {
+      const rCmp = roleOrder[a.role] - roleOrder[b.role];
+      if (rCmp !== 0) return rCmp;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'users');
+  }
+}
+
+export async function setUserAdminRole(
+  currentUser: AppUserProfile,
+  targetUser: AdminUserSummary,
+  makeAdmin: boolean
+): Promise<void> {
+  if (currentUser.role !== 'super_admin') {
+    throw new Error('Apenas o Super Admin pode promover ou remover administradores.');
+  }
+  if (
+    targetUser.uid === currentUser.uid ||
+    isSuperAdminEmail(targetUser.email) ||
+    targetUser.role === 'super_admin'
+  ) {
+    throw new Error('O Super Admin possui autoridade máxima e não pode ter o cargo alterado.');
+  }
+
+  const path = `admins/${targetUser.uid}`;
+  try {
+    const batch = writeBatch(db);
+    const adminRef = doc(db, 'admins', targetUser.uid);
+    const userRef = doc(db, 'users', targetUser.uid);
+
+    if (makeAdmin) {
+      batch.set(adminRef, {
+        uid: targetUser.uid,
+        grantedBy: currentUser.uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(userRef, {
+        role: 'admin',
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.delete(adminRef);
+      batch.update(userRef, {
+        role: 'user',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function setUserBannedStatus(
+  currentUser: AppUserProfile,
+  targetUser: AdminUserSummary,
+  banned: boolean,
+  reason = ''
+): Promise<void> {
+  if (
+    isSuperAdminEmail(targetUser.email) ||
+    targetUser.role === 'super_admin'
+  ) {
+    throw new Error('O Super Admin não pode ser banido.');
+  }
+  if (targetUser.uid === currentUser.uid) {
+    throw new Error('Você não pode banir sua própria conta.');
+  }
+  if (currentUser.role !== 'super_admin') {
+    if (currentUser.role !== 'admin') {
+      throw new Error('Permissão insuficiente para gerenciar usuários.');
+    }
+    if (targetUser.role !== 'user') {
+      throw new Error('Apenas o Super Admin pode banir ou desbanir outro administrador.');
+    }
+  }
+
+  const path = `users/${targetUser.uid}`;
+  try {
+    await updateDoc(doc(db, 'users', targetUser.uid), {
+      banned,
+      bannedReason: banned ? reason.trim().slice(0, 300) : '',
+      bannedBy: banned ? currentUser.uid : '',
+      bannedAt: banned ? serverTimestamp() : null,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

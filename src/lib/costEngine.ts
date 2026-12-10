@@ -577,28 +577,51 @@ export function textoPagamentoCompra(compra: Partial<InsumoCompra> | null | unde
   return '';
 }
 
+export function ordenarComprasMaisRecentes(compras: InsumoCompra[]): InsumoCompra[] {
+  return compras
+    .map((compra, idx) => ({ compra, idx }))
+    .sort((a, b) => {
+      const da = toInputDateUTC(a.compra.dataCompra);
+      const db = toInputDateUTC(b.compra.dataCompra);
+      if (db !== da) return db.localeCompare(da);
+
+      const ca = a.compra.createdAt || '';
+      const cb = b.compra.createdAt || '';
+      if (cb !== ca) return cb.localeCompare(ca);
+
+      const ua = a.compra.updatedAt || '';
+      const ub = b.compra.updatedAt || '';
+      if (ub !== ua) return ub.localeCompare(ua);
+
+      return b.idx - a.idx;
+    })
+    .map((entry) => entry.compra);
+}
+
 export function construirIndiceItensInsumo(
   compras: InsumoCompra[],
   rawConfig?: CostProductionConfig | null
 ): IndexedInsumoResult {
   const cfg = garantirConfigCustos(rawConfig);
   const mapa = new Map<string, IndexedInsumoItem>();
+  const ordenadas = ordenarComprasMaisRecentes(compras);
 
-  compras.forEach((compra) => {
+  ordenadas.forEach((compra) => {
     const { itens, subtotalItens, total } = calcularTotaisCompra(compra);
     const fator =
       cfg.ratearFreteDesconto && subtotalItens > 0 ? total / subtotalItens : 1;
     const dataStr = formatPtBrDateUTC(compra.dataCompra);
 
-    itens.forEach((it) => {
+    for (let itIdx = itens.length - 1; itIdx >= 0; itIdx--) {
+      const it = itens[itIdx];
       const key = normalizarTexto(it.nome);
-      if (!key) return;
+      if (!key) continue;
       const parsed = parseQuantidadeInsumo(it.quantidade, it.categoria);
-      if (!parsed || parsed.qtdBase <= 0) return;
+      if (!parsed || parsed.qtdBase <= 0) continue;
 
       const custoEfetivo = Number(it.valor || 0) * fator;
       const custoUnit = custoEfetivo / parsed.qtdBase;
-      if (custoUnit <= 0) return;
+      if (custoUnit <= 0) continue;
 
       if (!mapa.has(key)) {
         mapa.set(key, {
@@ -616,7 +639,7 @@ export function construirIndiceItensInsumo(
           dataStr,
         });
       }
-    });
+    }
   });
 
   return {
@@ -631,21 +654,23 @@ export function listarEssenciasInsumos(
 ): EssenciaInsumoOption[] {
   const cfg = garantirConfigCustos(rawConfig);
   const mapa = new Map<string, EssenciaInsumoOption>();
+  const ordenadas = ordenarComprasMaisRecentes(compras);
 
-  compras.forEach((compra) => {
+  ordenadas.forEach((compra) => {
     const { itens, subtotalItens, total } = calcularTotaisCompra(compra);
     const fator =
       cfg.ratearFreteDesconto && subtotalItens > 0 ? total / subtotalItens : 1;
     const dataStr = formatPtBrDateUTC(compra.dataCompra);
 
-    itens.forEach((it, itIdx) => {
+    for (let itIdx = itens.length - 1; itIdx >= 0; itIdx--) {
+      const it = itens[itIdx];
       const keyBase = normalizarTexto(it.nome);
-      if (!keyBase) return;
+      if (!keyBase) continue;
       const ehEssencia = it.categoria === 'essencia' || keyBase.includes('essencia');
-      if (!ehEssencia) return;
+      if (!ehEssencia) continue;
 
       const custoEfetivo = Number(it.valor || 0) * fator;
-      if (custoEfetivo <= 0) return;
+      if (custoEfetivo <= 0) continue;
 
       const parsed = parseQuantidadeInsumo(it.quantidade, 'essencia');
       const temMedida = Boolean(
@@ -674,7 +699,7 @@ export function listarEssenciasInsumos(
           dataStr,
         });
       }
-    });
+    }
   });
 
   return Array.from(mapa.values());
@@ -944,17 +969,19 @@ export function listarEmbalagensExtrasInsumos(
 ): EmbalagemExtraInfo[] {
   const cfg = garantirConfigCustos(config);
   const mapa = new Map<string, EmbalagemExtraInfo>();
+  const ordenadas = ordenarComprasMaisRecentes(compras);
 
-  compras.forEach((compra) => {
+  ordenadas.forEach((compra) => {
     const { itens, subtotalItens, total } = calcularTotaisCompra(compra);
     const fator =
       cfg.ratearFreteDesconto && subtotalItens > 0 ? total / subtotalItens : 1;
     const dataStr = formatPtBrDateUTC(compra.dataCompra);
 
-    itens.forEach((it) => {
-      if (it.categoria !== 'embalagem') return;
+    for (let itIdx = itens.length - 1; itIdx >= 0; itIdx--) {
+      const it = itens[itIdx];
+      if (it.categoria !== 'embalagem') continue;
       const key = normalizarTexto(it.nome);
-      if (!key || excludeKeys.has(key)) return;
+      if (!key || excludeKeys.has(key)) continue;
 
       const custoEfetivo = Number(it.valor || 0) * fator;
       const parsed = parseQuantidadeInsumo(it.quantidade, 'embalagem');
@@ -979,7 +1006,7 @@ export function listarEmbalagensExtrasInsumos(
           dataStr,
         });
       }
-    });
+    }
   });
 
   return Array.from(mapa.values());

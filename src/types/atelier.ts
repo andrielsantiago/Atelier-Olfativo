@@ -320,3 +320,21 @@ export interface SimulatorSeedPayload {
   frascosLote: Record<'30' | '50' | '100', number>;
   absorverSobraCusto: boolean;
 }
+
+export type UserRole = 'user' | 'admin' | 'super_admin';
+
+export interface AdminUserSummary {
+  uid: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  banned: boolean;
+  bannedReason: string;
+  bannedBy: string;
+  bannedAt: string | null;
+  stockModuleEnabled: boolean;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+

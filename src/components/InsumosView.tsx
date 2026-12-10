@@ -749,9 +749,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                         {formatMlCost(resolved.custoMl)} · origem:{' '}
                         {resolved.origem === 'auto'
-                          ? `Auto (${resolved.itemInfo?.nome || 'insumo'})`
+                          ? `Auto (${resolved.itemInfo?.nome || 'insumo'}${resolved.itemInfo?.dataStr ? ` · último preço ${resolved.itemInfo.dataStr}` : ''})`
                           : resolved.origem === 'vinculado'
-                            ? `Vinculado (${resolved.itemInfo?.nome || 'insumo'})`
+                            ? `Vinculado (${resolved.itemInfo?.nome || 'insumo'}${resolved.itemInfo?.dataStr ? ` · último preço ${resolved.itemInfo.dataStr}` : ''})`
                             : resolved.origem === 'manual' || resolved.origem === 'manual-fallback'
                               ? 'Manual'
                               : 'Sem preço'}
@@ -859,9 +859,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                         {formatCurrency(resolved.custoUn)}/un ·{' '}
                         {resolved.origem === 'auto'
-                          ? `Auto (${resolved.itemInfo?.nome || 'insumo'})`
+                          ? `Auto (${resolved.itemInfo?.nome || 'insumo'}${resolved.itemInfo?.dataStr ? ` · último preço ${resolved.itemInfo.dataStr}` : ''})`
                           : resolved.origem === 'vinculado'
-                            ? `Vinculado (${resolved.itemInfo?.nome || 'insumo'})`
+                            ? `Vinculado (${resolved.itemInfo?.nome || 'insumo'}${resolved.itemInfo?.dataStr ? ` · último preço ${resolved.itemInfo.dataStr}` : ''})`
                             : resolved.origem === 'manual' || resolved.origem === 'manual-fallback'
                               ? 'Manual'
                               : 'Sem preço'}
@@ -979,6 +979,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           <p className="text-xs font-bold text-[#eeeeee]">{ex.nome}</p>
                           <p className="text-[11px] font-mono text-[#999999] tabular-nums">
                             {ex.itemInfo.quantidade || 'sem qtd'} · {formatCurrency(ex.custoUn)}/un
+                            {ex.origem === 'auto' && ex.itemInfo.dataStr
+                              ? ` · último preço ${ex.itemInfo.dataStr}`
+                              : ''}
                           </p>
                         </div>
                       </div>

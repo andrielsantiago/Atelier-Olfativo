@@ -8,6 +8,8 @@ import {
   criarConfigCustosPadrao,
   gerarCsvInsumos,
   gerarProximoNumeroLoteMac,
+  listarEmbalagensExtrasInsumos,
+  listarEssenciasInsumos,
   parseQuantidadeInsumo,
 } from '../costEngine';
 import { InsumoCompra, MaceracaoRecord } from '../../types/atelier';
@@ -239,5 +241,121 @@ describe('maceration timeline & utilities', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain('Álcool 96 GL');
     expect(csv).toContain('Vidraria Fina');
+  });
+});
+
+describe('latest price selection across purchases', () => {
+  it('picks the latest purchase date and newest createdAt even when input array is out of order', () => {
+    const antiga: InsumoCompra = {
+      id: 'cmp_old',
+      fornecedor: 'Fornecedor A',
+      dataCompra: '2026-09-01',
+      link: '',
+      itens: [
+        { nome: 'Álcool 96 GL', categoria: 'base', quantidade: '1L', valor: 40 },
+        { nome: 'Essência Oud Royale', categoria: 'essencia', quantidade: '100ml', valor: 100 },
+        { nome: 'Frasco 50ml Luxo', categoria: 'frasco', quantidade: '10un', valor: 50 },
+        { nome: 'Fita de Cetim', categoria: 'embalagem', quantidade: '10un', valor: 10 },
+      ],
+      frete: 0,
+      desconto: 0,
+      subtotalItens: 200,
+      valor: 200,
+      formaPagamento: 'pix',
+      cartaoBanco: '',
+      cartaoModalidade: '',
+      parcelas: 1,
+      nome: 'Antiga',
+      categoria: 'base',
+      quantidade: '1L',
+      obs: '',
+      createdAt: '2026-09-01T10:00:00.000Z',
+      updatedAt: '2026-09-01T10:00:00.000Z',
+    };
+
+    const mesmaDataMaisAntiga: InsumoCompra = {
+      ...antiga,
+      id: 'cmp_mid',
+      fornecedor: 'Fornecedor B',
+      dataCompra: '2026-11-10',
+      itens: [
+        { nome: 'Álcool 96 GL', categoria: 'base', quantidade: '1L', valor: 60 },
+        { nome: 'Essência Oud Royale', categoria: 'essencia', quantidade: '100ml', valor: 140 },
+        { nome: 'Frasco 50ml Luxo', categoria: 'frasco', quantidade: '10un', valor: 70 },
+        { nome: 'Fita de Cetim', categoria: 'embalagem', quantidade: '10un', valor: 15 },
+      ],
+      subtotalItens: 285,
+      valor: 285,
+      createdAt: '2026-11-10T09:00:00.000Z',
+      updatedAt: '2026-11-10T09:00:00.000Z',
+    };
+
+    const maisRecente: InsumoCompra = {
+      ...antiga,
+      id: 'cmp_new',
+      fornecedor: 'Fornecedor C',
+      dataCompra: '2026-11-10',
+      itens: [
+        { nome: 'Álcool 96 GL', categoria: 'base', quantidade: '1L', valor: 80 },
+        // Duplicate item inside the same purchase: last entry must win
+        { nome: 'Essência Oud Royale', categoria: 'essencia', quantidade: '100ml', valor: 160 },
+        { nome: 'Essência Oud Royale', categoria: 'essencia', quantidade: '100ml', valor: 220 },
+        { nome: 'Frasco 50ml Luxo', categoria: 'frasco', quantidade: '10un', valor: 90 },
+        { nome: 'Fita de Cetim', categoria: 'embalagem', quantidade: '10un', valor: 25 },
+      ],
+      subtotalItens: 575,
+      valor: 575,
+      createdAt: '2026-11-10T18:30:00.000Z',
+      updatedAt: '2026-11-10T18:30:00.000Z',
+    };
+
+    const cfg = criarConfigCustosPadrao();
+    cfg.ratearFreteDesconto = false;
+    cfg.embalagensExtras['fita de cetim'] = {
+      ativo: true,
+      custoManualUn: 0,
+      modo: 'auto',
+    };
+
+    // Pass deliberately scrambled order: mid, new, old
+    const compras = [mesmaDataMaisAntiga, maisRecente, antiga];
+
+    const idx = construirIndiceItensInsumo(compras, cfg);
+    expect(idx.mapa.get('alcool 96 gl')?.custoUnit).toBeCloseTo(0.08, 6);
+    expect(idx.mapa.get('alcool 96 gl')?.fornecedor).toBe('Fornecedor C');
+    expect(idx.mapa.get('frasco 50ml luxo')?.custoUnit).toBeCloseTo(9, 6);
+
+    const essencias = listarEssenciasInsumos(compras, cfg);
+    const oud = essencias.find((e) => e.itemKey === 'essencia oud royale');
+    expect(oud?.custoUnit).toBeCloseTo(2.2, 6);
+    expect(oud?.fornecedor).toBe('Fornecedor C');
+
+    const extras = listarEmbalagensExtrasInsumos(compras, cfg);
+    const fita = extras.find((e) => e.itemKey === 'fita de cetim');
+    expect(fita?.custoUnit).toBeCloseTo(2.5, 6);
+
+    const baseCalc = calcularCustoBaseMac('propria', cfg, idx, [
+      { nome: 'Álcool 96 GL', pct: 100 },
+    ]);
+    expect(baseCalc.custoPorMl).toBeCloseTo(0.08, 6);
+
+    const perfCalc = calcularCustoPerfumeCatalogo(
+      {
+        baseId: 'propria',
+        ingredientesCustom: [{ nome: 'Álcool 96 GL', pct: 100 }],
+        concentracao: '20',
+        essenciaInsumoKey: 'essencia oud royale',
+        essenciaModoCusto: 'auto',
+        tamanhosCatalogo: [50],
+      },
+      compras,
+      cfg
+    );
+    // 50ml @ 20% => 10ml essence (10 * 2.2 = 22.00) + 40ml base (40 * 0.08 = 3.20) = 25.20 liquid
+    // Bottle 50ml = 9.00 + extra Fita = 2.50 => 11.50 packaging => 36.70 total
+    expect(perfCalc.essenciaMl).toBeCloseTo(2.2, 6);
+    expect(perfCalc.tamanhos[50].custoLiquido).toBeCloseTo(25.2, 5);
+    expect(perfCalc.tamanhos[50].custoEmbalagem).toBeCloseTo(11.5, 5);
+    expect(perfCalc.tamanhos[50].total).toBeCloseTo(36.7, 5);
   });
 });

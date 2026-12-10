@@ -15,6 +15,55 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'ewerton.andriel@gmail.com';
+    }
+
+    function isAdminNotBanned() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(userPath)
+        || !('banned' in get(userPath).data)
+        || get(userPath).data.banned != true;
+    }
+
+    function isPromotedAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && isAdminNotBanned();
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || isPromotedAdmin();
+    }
+
+    function isNotBanned() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSuperAdmin() || (
+        isSignedIn() && (
+          !exists(userPath)
+          || !('banned' in get(userPath).data)
+          || get(userPath).data.banned != true
+        )
+      );
+    }
+
+    function isTargetSuperAdmin(userId) {
+      let privPath = /databases/$(database)/documents/users/$(userId)/private/info;
+      let userPath = /databases/$(database)/documents/users/$(userId);
+      return (
+        exists(privPath)
+        && ('email' in get(privPath).data)
+        && get(privPath).data.email is string
+        && get(privPath).data.email.lower() == 'ewerton.andriel@gmail.com'
+      ) || (
+        exists(userPath)
+        && ('role' in get(userPath).data)
+        && get(userPath).data.role == 'super_admin'
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -49,14 +98,33 @@ service cloud.firestore {
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'stockModuleEnabled', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'stockModuleEnabled', 'createdAt', 'updatedAt'])
-        && data.uid == request.auth.uid
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'stockModuleEnabled',
+          'role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'lastSeenAt',
+          'createdAt', 'updatedAt'
+        ])
         && data.uid == userId
         && isValidId(data.uid)
         && isValidStr(data.displayName, 1, 120)
         && data.stockModuleEnabled is bool
+        && (!('role' in data) || data.role in ['user', 'admin', 'super_admin'])
+        && (!('banned' in data) || data.banned is bool)
+        && (!('bannedReason' in data) || isValidStr(data.bannedReason, 0, 300))
+        && (!('bannedBy' in data) || (data.bannedBy == '' || isValidId(data.bannedBy)))
+        && (!('bannedAt' in data) || data.bannedAt == null || data.bannedAt is timestamp)
+        && (!('lastSeenAt' in data) || data.lastSeenAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.grantedBy == request.auth.uid
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
     }
 
     function isValidUserPrivateInfo(data, userId) {
@@ -312,26 +380,77 @@ service cloud.firestore {
     }
 
     // --- Collection Rules ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isSuperAdmin()
+        && isValidId(userId)
+        && userId != request.auth.uid
+        && !isTargetSuperAdmin(userId)
+        && isValidAdminGrant(incoming(), userId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if false;
+      allow delete: if isSuperAdmin()
+        && isValidId(userId)
+        && userId != request.auth.uid
+        && !isTargetSuperAdmin(userId);
+    }
+
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
+        && incoming().uid == request.auth.uid
+        && (!('role' in incoming()) || incoming().role == 'user' || (incoming().role == 'super_admin' && isSuperAdmin()))
+        && (!('banned' in incoming()) || incoming().banned == false)
+        && (!('bannedReason' in incoming()) || incoming().bannedReason == '')
+        && (!('bannedBy' in incoming()) || incoming().bannedBy == '')
+        && (!('bannedAt' in incoming()) || incoming().bannedAt == null)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isOwner(userId)
+      allow update: if isSignedIn()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'updatedAt']);
+        && (
+          (
+            isOwner(userId)
+            && isNotBanned()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'lastSeenAt', 'updatedAt'])
+          ) || (
+            isOwner(userId)
+            && isSuperAdmin()
+            && (!('role' in incoming()) || incoming().role == 'super_admin')
+            && (!('banned' in incoming()) || incoming().banned == false)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'role', 'banned', 'lastSeenAt', 'updatedAt'])
+          ) || (
+            isSuperAdmin()
+            && userId != request.auth.uid
+            && !isTargetSuperAdmin(userId)
+            && (!('role' in existing()) || existing().role != 'super_admin')
+            && (!('role' in incoming()) || incoming().role in ['user', 'admin'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
+            && (!('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
+          ) || (
+            isPromotedAdmin()
+            && userId != request.auth.uid
+            && !isTargetSuperAdmin(userId)
+            && (!('role' in existing()) || existing().role == 'user')
+            && !exists(/databases/$(database)/documents/admins/$(userId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
+            && (!('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
+          )
+        );
       allow delete: if false;
 
       match /private/{docId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
-        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin() || (isOwner(userId) && resource.data.uid == request.auth.uid);
         allow create: if isOwner(userId)
           && isValidId(userId)
           && isValidId(docId)
@@ -348,9 +467,10 @@ service cloud.firestore {
       }
 
       match /insumoCompras/{compraId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(compraId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(compraId);
+        allow list: if isOwner(userId) && isNotBanned() && resource.data.ownerId == request.auth.uid;
         allow create: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(compraId)
           && isValidInsumoCompra(incoming(), userId)
@@ -358,6 +478,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(compraId)
           && isValidInsumoCompra(incoming(), userId)
@@ -370,19 +491,21 @@ service cloud.firestore {
             'formaPagamento', 'cartaoBanco', 'cartaoModalidade', 'parcelas',
             'nome', 'categoria', 'quantidade', 'obs', 'updatedAt'
           ]);
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(compraId);
+        allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(compraId);
       }
 
       match /costConfig/{configId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(configId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(configId);
+        allow list: if isOwner(userId) && isNotBanned() && resource.data.ownerId == request.auth.uid;
         allow create: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(configId)
           && isValidCostConfig(incoming(), userId)
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(configId)
           && isValidCostConfig(incoming(), userId)
@@ -391,13 +514,14 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
           ]);
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(configId);
+        allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(configId);
       }
 
       match /maceracoes/{macId} {
-        allow get: if isOwner(userId) && isValidId(userId) && isValidId(macId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(macId);
+        allow list: if isOwner(userId) && isNotBanned() && resource.data.ownerId == request.auth.uid;
         allow create: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(macId)
           && isValidMaceracao(incoming(), userId)
@@ -405,6 +529,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId));
         allow update: if isOwner(userId)
+          && isNotBanned()
           && isValidId(userId)
           && isValidId(macId)
           && isValidMaceracaoUpdate(incoming(), existing(), userId)
@@ -424,7 +549,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['arquivadoHistorico', 'arquivadoEm', 'diasMaceradosFinal', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['compartilhada', 'shareToken', 'updatedAt'])
           );
-        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(macId);
+        allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(macId);
       }
     }
 
@@ -432,12 +557,14 @@ service cloud.firestore {
       allow get: if isValidId(shareToken);
       allow list: if false;
       allow create: if isSignedIn()
+        && isNotBanned()
         && isValidId(shareToken)
         && isValidSharedFicha(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/users/$(request.auth.uid)/maceracoes/$(incoming().macId));
       allow update: if isSignedIn()
+        && isNotBanned()
         && isValidId(shareToken)
         && isValidSharedFicha(incoming())
         && existing().ownerId == request.auth.uid
@@ -456,6 +583,7 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isSignedIn()
+        && isNotBanned()
         && isValidId(shareToken)
         && existing().ownerId == request.auth.uid;
     }
