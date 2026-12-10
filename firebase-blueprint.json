@@ -14,6 +14,8 @@
         "bannedReason": { "type": "string", "maxLength": 300 },
         "bannedBy": { "type": "string", "maxLength": 128 },
         "bannedAt": { "type": "string", "format": "date-time" },
+        "deletedBySelf": { "type": "boolean" },
+        "deletedAt": { "type": "string", "format": "date-time" },
         "lastSeenAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

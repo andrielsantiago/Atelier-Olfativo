@@ -1,4 +1,4 @@
-import { User, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
+import { User, deleteUser, signOut } from 'firebase/auth';
 import {
   FieldValue,
   Timestamp,
@@ -16,7 +16,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { OperationType, auth, db, googleAuthProvider, handleFirestoreError } from './firebase';
+import { OperationType, auth, db, handleFirestoreError } from './firebase';
 import {
   criarConfigCustosPadrao,
   extrairFontesCompartilhaveis,
@@ -159,31 +159,60 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
         bannedReason: '',
         bannedBy: '',
         bannedAt: null,
+        deletedBySelf: false,
+        deletedAt: null,
         lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       const data = snap.data();
-      stockModuleEnabled = Boolean(data.stockModuleEnabled);
-      welcomeInsumosSeen =
-        'welcomeInsumosSeen' in data ? Boolean(data.welcomeInsumosSeen) : true;
-      resolvedName = String(data.displayName || displayName);
-      banned = superAdmin ? false : Boolean(data.banned);
-      bannedReason = superAdmin ? '' : String(data.bannedReason || '');
+      const wasDeletedBySelf = Boolean(data.deletedBySelf);
 
-      if (superAdmin && (data.role !== 'super_admin' || data.banned === true)) {
+      if (wasDeletedBySelf) {
+        stockModuleEnabled = true;
+        welcomeInsumosSeen = false;
+        resolvedName = displayName;
+        banned = false;
+        bannedReason = '';
+
         await updateDoc(userRef, {
-          role: 'super_admin',
+          displayName,
+          stockModuleEnabled: true,
+          welcomeInsumosSeen: false,
+          deletedBySelf: false,
+          deletedAt: null,
+          role: superAdmin ? 'super_admin' : 'user',
           banned: false,
+          bannedReason: '',
+          bannedBy: '',
+          bannedAt: null,
           lastSeenAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      } else if (!banned) {
-        await updateDoc(userRef, {
-          lastSeenAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+      } else {
+        stockModuleEnabled = Boolean(data.stockModuleEnabled);
+        welcomeInsumosSeen =
+          'welcomeInsumosSeen' in data ? Boolean(data.welcomeInsumosSeen) : true;
+        resolvedName = String(data.displayName || displayName);
+        banned = superAdmin ? false : Boolean(data.banned);
+        bannedReason = superAdmin ? '' : String(data.bannedReason || '');
+
+        if (superAdmin && (data.role !== 'super_admin' || data.banned === true)) {
+          await updateDoc(userRef, {
+            role: 'super_admin',
+            banned: false,
+            deletedBySelf: false,
+            deletedAt: null,
+            lastSeenAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else if (!banned) {
+          await updateDoc(userRef, {
+            lastSeenAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
     }
 
@@ -244,34 +273,10 @@ export async function markWelcomeInsumosSeen(uid: string): Promise<void> {
 export async function deleteCurrentUserAccount(uid: string): Promise<void> {
   const fbUser = auth.currentUser;
   if (!fbUser || fbUser.uid !== uid) {
-    throw new Error('Sessão inválida. Faça login novamente antes de excluir a conta.');
+    throw new Error('Sessão inválida. Entre novamente antes de excluir a conta.');
   }
-
-  // Re-authenticate proactively before deleting any Firestore data if the session is older than 4 minutes,
-  // preventing partial deletion when Firebase Auth requires a recent login.
-  const lastSignInMs = fbUser.metadata?.lastSignInTime
-    ? Date.parse(fbUser.metadata.lastSignInTime)
-    : 0;
-  if (!lastSignInMs || Date.now() - lastSignInMs > 4 * 60 * 1000) {
-    try {
-      await reauthenticateWithPopup(fbUser, googleAuthProvider);
-    } catch (authErr: unknown) {
-      const code = (authErr as { code?: string })?.code || '';
-      if (
-        code === 'auth/popup-closed-by-user' ||
-        code === 'auth/cancelled-popup-request'
-      ) {
-        throw new Error(
-          'Confirmação com o Google cancelada. Sua conta e seus dados não foram excluídos.'
-        );
-      }
-      if (code === 'auth/popup-blocked') {
-        throw new Error(
-          'O navegador bloqueou a janela de confirmação do Google. Permita pop-ups para excluir sua conta.'
-        );
-      }
-      throw authErr;
-    }
+  if (isSuperAdminEmail(fbUser.email)) {
+    throw new Error('A conta do Super Admin é protegida e não pode ser excluída.');
   }
 
   try {
@@ -326,19 +331,26 @@ export async function deleteCurrentUserAccount(uid: string): Promise<void> {
       // Ignore if private/info does not exist
     }
 
-    if (!isSuperAdminEmail(fbUser.email)) {
-      try {
-        const adminRef = doc(db, 'admins', uid);
-        const adminSnap = await getDoc(adminRef);
-        if (adminSnap.exists()) {
-          await deleteDoc(adminRef);
-        }
-      } catch {
-        // Ignore if not an admin
+    try {
+      const adminRef = doc(db, 'admins', uid);
+      const adminSnap = await getDoc(adminRef);
+      if (adminSnap.exists()) {
+        await deleteDoc(adminRef);
       }
+    } catch {
+      // Ignore if not an admin
     }
 
-    await deleteDoc(doc(db, 'users', uid));
+    const userRef = doc(db, 'users', uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      await updateDoc(userRef, {
+        role: 'user',
+        deletedBySelf: true,
+        deletedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
   }
@@ -351,16 +363,12 @@ export async function deleteCurrentUserAccount(uid: string): Promise<void> {
     }
   }
 
+  // Delete Firebase Auth user if session is fresh; otherwise sign out cleanly
+  // without opening a Google login popup right after the user chose to leave.
   try {
     await deleteUser(fbUser);
-  } catch (authErr: unknown) {
-    const code = (authErr as { code?: string })?.code || '';
-    if (code === 'auth/requires-recent-login') {
-      await reauthenticateWithPopup(fbUser, googleAuthProvider);
-      await deleteUser(fbUser);
-      return;
-    }
-    throw authErr;
+  } catch {
+    await signOut(auth).catch(() => {});
   }
 }
 
@@ -462,22 +470,29 @@ export async function fetchAdminUsersList(): Promise<AdminUserSummary[]> {
           email = '';
         }
 
-        const isSuper = isSuperAdminEmail(email) || d.role === 'super_admin';
-        const role: UserRole = isSuper
-          ? 'super_admin'
-          : adminSet.has(uDoc.id)
-            ? 'admin'
-            : 'user';
+        const deletedBySelf = Boolean(d.deletedBySelf);
+        const isSuper =
+          !deletedBySelf &&
+          (isSuperAdminEmail(email) || d.role === 'super_admin');
+        const role: UserRole = deletedBySelf
+          ? 'user'
+          : isSuper
+            ? 'super_admin'
+            : adminSet.has(uDoc.id)
+              ? 'admin'
+              : 'user';
 
         return {
           uid: uDoc.id,
           displayName: String(d.displayName || 'Perfumista'),
           email,
           role,
-          banned: isSuper ? false : Boolean(d.banned),
-          bannedReason: isSuper ? '' : String(d.bannedReason || ''),
+          banned: deletedBySelf || isSuper ? false : Boolean(d.banned),
+          bannedReason: deletedBySelf || isSuper ? '' : String(d.bannedReason || ''),
           bannedBy: String(d.bannedBy || ''),
           bannedAt: toOptionalIsoString(d.bannedAt),
+          deletedBySelf,
+          deletedAt: toOptionalIsoString(d.deletedAt),
           stockModuleEnabled: Boolean(d.stockModuleEnabled),
           lastSeenAt: toOptionalIsoString(d.lastSeenAt),
           createdAt: toIsoString(d.createdAt),
@@ -499,6 +514,34 @@ export async function fetchAdminUsersList(): Promise<AdminUserSummary[]> {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'users');
+  }
+}
+
+export async function removeDeletedUserNotice(
+  currentUser: AppUserProfile,
+  targetUser: AdminUserSummary
+): Promise<void> {
+  if (currentUser.role !== 'super_admin' && currentUser.role !== 'admin') {
+    throw new Error('Permissão insuficiente para remover registros do painel.');
+  }
+  if (!targetUser.deletedBySelf) {
+    throw new Error('Apenas avisos de contas excluídas podem ser removidos do painel.');
+  }
+
+  const path = `users/${targetUser.uid}`;
+  try {
+    try {
+      const adminRef = doc(db, 'admins', targetUser.uid);
+      const adminSnap = await getDoc(adminRef);
+      if (adminSnap.exists()) {
+        await deleteDoc(adminRef);
+      }
+    } catch {
+      // Ignore if not present
+    }
+    await deleteDoc(doc(db, 'users', targetUser.uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

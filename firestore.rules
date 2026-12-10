@@ -100,7 +100,8 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'displayName', 'stockModuleEnabled', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'displayName', 'stockModuleEnabled', 'welcomeInsumosSeen',
-          'role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'lastSeenAt',
+          'role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt',
+          'deletedBySelf', 'deletedAt', 'lastSeenAt',
           'createdAt', 'updatedAt'
         ])
         && data.uid == userId
@@ -113,6 +114,8 @@ service cloud.firestore {
         && (!('bannedReason' in data) || isValidStr(data.bannedReason, 0, 300))
         && (!('bannedBy' in data) || (data.bannedBy == '' || isValidId(data.bannedBy)))
         && (!('bannedAt' in data) || data.bannedAt == null || data.bannedAt is timestamp)
+        && (!('deletedBySelf' in data) || data.deletedBySelf is bool)
+        && (!('deletedAt' in data) || data.deletedAt == null || data.deletedAt is timestamp)
         && (!('lastSeenAt' in data) || data.lastSeenAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -404,6 +407,7 @@ service cloud.firestore {
         && (
           (isSuperAdmin() && userId != request.auth.uid && !isTargetSuperAdmin(userId))
           || (isOwner(userId) && isNotBanned() && !isTargetSuperAdmin(userId))
+          || (isAdmin() && userId != request.auth.uid && !isTargetSuperAdmin(userId) && exists(/databases/$(database)/documents/users/$(userId)) && ('deletedBySelf' in get(/databases/$(database)/documents/users/$(userId)).data) && get(/databases/$(database)/documents/users/$(userId)).data.deletedBySelf == true)
         );
     }
 
@@ -420,6 +424,8 @@ service cloud.firestore {
         && (!('bannedReason' in incoming()) || incoming().bannedReason == '')
         && (!('bannedBy' in incoming()) || incoming().bannedBy == '')
         && (!('bannedAt' in incoming()) || incoming().bannedAt == null)
+        && (!('deletedBySelf' in incoming()) || incoming().deletedBySelf == false)
+        && (!('deletedAt' in incoming()) || incoming().deletedAt == null)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isSignedIn()
@@ -432,17 +438,42 @@ service cloud.firestore {
           (
             isOwner(userId)
             && isNotBanned()
+            && (!('deletedBySelf' in existing()) || existing().deletedBySelf != true)
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'lastSeenAt', 'updatedAt'])
           ) || (
             isOwner(userId)
             && isSuperAdmin()
             && (!('role' in incoming()) || incoming().role == 'super_admin')
             && (!('banned' in incoming()) || incoming().banned == false)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'role', 'banned', 'lastSeenAt', 'updatedAt'])
+            && (!('deletedBySelf' in incoming()) || incoming().deletedBySelf == false)
+            && (!('deletedAt' in incoming()) || incoming().deletedAt == null)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'role', 'banned', 'deletedBySelf', 'deletedAt', 'lastSeenAt', 'updatedAt'])
+          ) || (
+            isOwner(userId)
+            && isNotBanned()
+            && !isTargetSuperAdmin(userId)
+            && incoming().deletedBySelf == true
+            && incoming().deletedAt == request.time
+            && (!('role' in incoming()) || incoming().role == 'user')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'deletedBySelf', 'deletedAt', 'updatedAt'])
+          ) || (
+            isOwner(userId)
+            && isNotBanned()
+            && ('deletedBySelf' in existing())
+            && existing().deletedBySelf == true
+            && incoming().deletedBySelf == false
+            && incoming().deletedAt == null
+            && (!('role' in incoming()) || incoming().role == 'user' || (incoming().role == 'super_admin' && isSuperAdmin()))
+            && (!('banned' in incoming()) || incoming().banned == false)
+            && (!('bannedReason' in incoming()) || incoming().bannedReason == '')
+            && (!('bannedBy' in incoming()) || incoming().bannedBy == '')
+            && (!('bannedAt' in incoming()) || incoming().bannedAt == null)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'deletedBySelf', 'deletedAt', 'role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'lastSeenAt', 'updatedAt'])
           ) || (
             isSuperAdmin()
             && userId != request.auth.uid
             && !isTargetSuperAdmin(userId)
+            && (!('deletedBySelf' in existing()) || existing().deletedBySelf != true)
             && (!('role' in existing()) || existing().role != 'super_admin')
             && (!('role' in incoming()) || incoming().role in ['user', 'admin'])
             && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
@@ -451,13 +482,18 @@ service cloud.firestore {
             isPromotedAdmin()
             && userId != request.auth.uid
             && !isTargetSuperAdmin(userId)
+            && (!('deletedBySelf' in existing()) || existing().deletedBySelf != true)
             && (!('role' in existing()) || existing().role == 'user')
             && !exists(/databases/$(database)/documents/admins/$(userId))
             && incoming().diff(existing()).affectedKeys().hasOnly(['banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
             && (!incoming().diff(existing()).affectedKeys().hasAny(['bannedBy']) || !('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
           )
         );
-      allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId);
+      allow delete: if isValidId(userId)
+        && (
+          (isOwner(userId) && isNotBanned())
+          || (isAdmin() && userId != request.auth.uid && !isTargetSuperAdmin(userId) && ('deletedBySelf' in existing()) && existing().deletedBySelf == true)
+        );
 
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());

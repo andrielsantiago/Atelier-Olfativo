@@ -414,13 +414,18 @@ function AppShell() {
       await deleteCurrentUserAccount(user.uid);
       authSeqRef.current += 1;
       lastAuthUidRef.current = null;
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('ficha')) {
+          url.searchParams.delete('ficha');
+          window.history.replaceState({}, '', url.toString());
+        }
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      setSharedFichaToken('');
       resetWorkspaceState();
       setUser(null);
-      notifyAppToast(
-        'Conta excluída. Você pode retornar quando quiser fazendo login novamente e recadastrando seus dados.',
-        'info',
-        5500
-      );
+      notifyAppToast('Conta excluída com sucesso.', 'info', 3500);
     } catch (err: any) {
       setDeleteAccountError(
         err?.message || 'Não foi possível excluir sua conta. Tente novamente.'
@@ -1142,68 +1147,74 @@ function AppShell() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#c94a4a]/45 bg-[#c94a4a]/8 p-4 space-y-3">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-[#ff6b6b] shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <h3 className="text-xs sm:text-sm font-bold text-[#ff8585]">
-                    {confirmDeleteStep
-                      ? 'Tem certeza que deseja excluir sua conta?'
-                      : 'Excluir minha conta'}
-                  </h3>
-                  <p className="text-xs text-[#dddddd] leading-relaxed">
-                    {confirmDeleteStep
-                      ? 'Todos os seus registros (compras, insumos, configurações, macerações, diários e fichas compartilhadas) serão apagados permanentemente. Você poderá retornar à Bancada Olfativa quando quiser entrando novamente, porém terá que cadastrar tudo de novo.'
-                      : 'Se não quiser mais fazer parte da comunidade, você pode excluir sua conta e apagar seus dados. Você poderá retornar quando quiser fazendo login novamente, porém terá que cadastrar tudo de novo.'}
-                  </p>
-                </div>
+            {user.role === 'super_admin' ? (
+              <div className="rounded-xl border border-[#c9a227]/40 bg-[#c9a227]/8 p-4 text-xs text-[#dddddd] leading-relaxed">
+                A conta de <strong className="text-[#f5d97a]">Super Admin</strong> é protegida para manter a administração da comunidade ativa.
               </div>
-
-              {deleteAccountError && (
-                <div className="p-2.5 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/15 text-[11px] text-[#ffb3b3] leading-relaxed">
-                  {deleteAccountError}
+            ) : (
+              <div className="rounded-xl border border-[#c94a4a]/45 bg-[#c94a4a]/8 p-4 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[#ff6b6b] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-xs sm:text-sm font-bold text-[#ff8585]">
+                      {confirmDeleteStep
+                        ? 'Tem certeza que deseja excluir sua conta?'
+                        : 'Excluir minha conta'}
+                    </h3>
+                    <p className="text-xs text-[#dddddd] leading-relaxed">
+                      {confirmDeleteStep
+                        ? 'Todos os seus registros (compras, insumos, configurações, macerações, diários e fichas compartilhadas) serão apagados permanentemente. Você poderá retornar à Bancada Olfativa quando quiser, porém terá que cadastrar tudo de novo.'
+                        : 'Se não quiser mais fazer parte da comunidade, você pode excluir sua conta e apagar seus dados. Você poderá retornar quando quiser, porém terá que cadastrar tudo de novo.'}
+                    </p>
+                  </div>
                 </div>
-              )}
 
-              {!confirmDeleteStep ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteAccountError(null);
-                    setConfirmDeleteStep(true);
-                  }}
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#c94a4a]/75 bg-[#151515] text-xs font-bold text-[#ff7b7b] hover:bg-[#c94a4a] hover:text-white transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Excluir minha conta</span>
-                </button>
-              ) : (
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
+                {deleteAccountError && (
+                  <div className="p-2.5 rounded-lg border border-[#c94a4a] bg-[#c94a4a]/15 text-[11px] text-[#ffb3b3] leading-relaxed">
+                    {deleteAccountError}
+                  </div>
+                )}
+
+                {!confirmDeleteStep ? (
                   <button
                     type="button"
-                    disabled={deletingAccount}
                     onClick={() => {
-                      setConfirmDeleteStep(false);
                       setDeleteAccountError(null);
+                      setConfirmDeleteStep(true);
                     }}
-                    className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#141414] text-xs font-semibold text-[#dddddd] hover:text-white cursor-pointer disabled:opacity-50"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deletingAccount}
-                    onClick={handleDeleteAccount}
-                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#c94a4a] text-white text-xs font-bold hover:brightness-110 transition-all cursor-pointer disabled:opacity-60"
+                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#c94a4a]/75 bg-[#151515] text-xs font-bold text-[#ff7b7b] hover:bg-[#c94a4a] hover:text-white transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>
-                      {deletingAccount ? 'Excluindo conta...' : 'Sim, excluir tudo agora'}
-                    </span>
+                    <span>Excluir minha conta</span>
                   </button>
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={() => {
+                        setConfirmDeleteStep(false);
+                        setDeleteAccountError(null);
+                      }}
+                      className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#141414] text-xs font-semibold text-[#dddddd] hover:text-white cursor-pointer disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={handleDeleteAccount}
+                      className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#c94a4a] text-white text-xs font-bold hover:brightness-110 transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>
+                        {deletingAccount ? 'Excluindo conta...' : 'Sim, excluir tudo agora'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

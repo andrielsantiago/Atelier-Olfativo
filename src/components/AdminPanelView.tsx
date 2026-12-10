@@ -9,13 +9,16 @@ import {
   Shield,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   UserCheck,
+  UserX,
   Users,
 } from 'lucide-react';
 import {
   AppUserProfile,
   SUPER_ADMIN_EMAIL,
   fetchAdminUsersList,
+  removeDeletedUserNotice,
   setUserAdminRole,
   setUserBannedStatus,
 } from '../lib/atelierFirestore';
@@ -95,10 +98,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
   }, [loadUsers]);
 
   const stats = useMemo(() => {
-    const total = users.length;
-    const banidos = users.filter((u) => u.banned && u.role !== 'super_admin').length;
+    const activeAccounts = users.filter((u) => !u.deletedBySelf);
+    const total = activeAccounts.length;
+    const banidos = activeAccounts.filter(
+      (u) => u.banned && u.role !== 'super_admin'
+    ).length;
     const ativos = total - banidos;
-    const admins = users.filter(
+    const admins = activeAccounts.filter(
       (u) => u.role === 'admin' || u.role === 'super_admin'
     ).length;
     return { total, ativos, admins, banidos };
@@ -107,9 +113,22 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
-      if (filter === 'ativos' && (u.banned && u.role !== 'super_admin')) return false;
-      if (filter === 'banidos' && (!u.banned || u.role === 'super_admin')) return false;
-      if (filter === 'admins' && u.role !== 'admin' && u.role !== 'super_admin') {
+      if (
+        filter === 'ativos' &&
+        (u.deletedBySelf || (u.banned && u.role !== 'super_admin'))
+      ) {
+        return false;
+      }
+      if (
+        filter === 'banidos' &&
+        (u.deletedBySelf || !u.banned || u.role === 'super_admin')
+      ) {
+        return false;
+      }
+      if (
+        filter === 'admins' &&
+        (u.deletedBySelf || (u.role !== 'admin' && u.role !== 'super_admin'))
+      ) {
         return false;
       }
       if (!q) return true;
@@ -204,6 +223,22 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
       notifyAppToast(`Alteração salva: ${msg}`);
     } catch (err) {
       setError(formatAdminError(err, 'Erro ao desbanir usuário.'));
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleRemoveDeletedUser = async (target: AdminUserSummary) => {
+    setError(null);
+    setBusyUid(target.uid);
+    try {
+      await removeDeletedUserNotice(currentUser, target);
+      setUsers((prev) => prev.filter((u) => u.uid !== target.uid));
+      const msg = `Registro de conta excluída (${target.displayName}) removido do painel.`;
+      showToast(msg);
+      notifyAppToast(msg);
+    } catch (err) {
+      setError(formatAdminError(err, 'Erro ao remover registro do painel.'));
     } finally {
       setBusyUid(null);
     }
@@ -362,6 +397,44 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ currentUser }) =
             const isTargetAdmin = u.role === 'admin';
             const isBusy = busyUid === u.uid;
             const showingBanPrompt = banPromptUid === u.uid;
+
+            if (u.deletedBySelf) {
+              return (
+                <article
+                  key={u.uid}
+                  className="p-4 sm:p-5 rounded-xl border border-[#ff9800]/45 bg-[#151515] flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl border border-[#ff9800]/45 bg-[#ff9800]/12 flex items-center justify-center shrink-0 mt-0.5">
+                      <UserX className="w-4 h-4 text-[#ff9800]" />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs sm:text-sm font-bold text-[#ffd48a] leading-snug">
+                        {u.displayName} excluiu a própria conta
+                      </p>
+                      <p className="text-[11px] text-[#bbbbbb] leading-relaxed">
+                        Este usuário saiu da comunidade e apagou seus dados
+                        {u.deletedAt ? ` em ${formatDateTimePtBr(u.deletedAt)}` : ''}.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleRemoveDeletedUser(u)}
+                    aria-label={`Remover aviso de ${u.displayName}`}
+                    title="Excluir do painel"
+                    className="shrink-0 min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl border border-[#c94a4a]/70 bg-[#c94a4a]/12 text-[#ff7b7b] hover:bg-[#c94a4a] hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">
+                      {isBusy ? 'Removendo...' : 'Excluir'}
+                    </span>
+                  </button>
+                </article>
+              );
+            }
 
             const canToggleAdmin = isSuperAdmin && !isTargetSuper && !isTargetSelf;
             const canBanOrUnban =

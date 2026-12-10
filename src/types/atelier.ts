@@ -373,6 +373,8 @@ export interface AdminUserSummary {
   bannedReason: string;
   bannedBy: string;
   bannedAt: string | null;
+  deletedBySelf: boolean;
+  deletedAt: string | null;
   stockModuleEnabled: boolean;
   lastSeenAt: string | null;
   createdAt: string;
