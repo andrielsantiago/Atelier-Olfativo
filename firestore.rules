@@ -382,7 +382,7 @@ service cloud.firestore {
     // --- Collection Rules ---
     match /admins/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.uid is string;
+      allow list: if isAdmin();
       allow create: if isSuperAdmin()
         && isValidId(userId)
         && userId != request.auth.uid
@@ -399,7 +399,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin();
       allow create: if isOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
@@ -450,7 +450,7 @@ service cloud.firestore {
 
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if isAdmin() || (isOwner(userId) && resource.data.uid == request.auth.uid);
+        allow list: if isAdmin();
         allow create: if isOwner(userId)
           && isValidId(userId)
           && isValidId(docId)
