@@ -99,7 +99,7 @@ service cloud.firestore {
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'stockModuleEnabled', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'stockModuleEnabled',
+          'uid', 'displayName', 'stockModuleEnabled', 'welcomeInsumosSeen',
           'role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'lastSeenAt',
           'createdAt', 'updatedAt'
         ])
@@ -107,6 +107,7 @@ service cloud.firestore {
         && isValidId(data.uid)
         && isValidStr(data.displayName, 1, 120)
         && data.stockModuleEnabled is bool
+        && (!('welcomeInsumosSeen' in data) || data.welcomeInsumosSeen is bool)
         && (!('role' in data) || data.role in ['user', 'admin', 'super_admin'])
         && (!('banned' in data) || data.banned is bool)
         && (!('bannedReason' in data) || isValidStr(data.bannedReason, 0, 300))
@@ -412,6 +413,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().uid == request.auth.uid
+        && (!('welcomeInsumosSeen' in incoming()) || incoming().welcomeInsumosSeen is bool)
         && (!('role' in incoming()) || incoming().role == 'user' || (incoming().role == 'super_admin' && isSuperAdmin()))
         && (!('banned' in incoming()) || incoming().banned == false)
         && (!('bannedReason' in incoming()) || incoming().bannedReason == '')
@@ -429,13 +431,13 @@ service cloud.firestore {
           (
             isOwner(userId)
             && isNotBanned()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'lastSeenAt', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'lastSeenAt', 'updatedAt'])
           ) || (
             isOwner(userId)
             && isSuperAdmin()
             && (!('role' in incoming()) || incoming().role == 'super_admin')
             && (!('banned' in incoming()) || incoming().banned == false)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'role', 'banned', 'lastSeenAt', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stockModuleEnabled', 'welcomeInsumosSeen', 'role', 'banned', 'lastSeenAt', 'updatedAt'])
           ) || (
             isSuperAdmin()
             && userId != request.auth.uid

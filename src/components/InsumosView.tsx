@@ -4,6 +4,8 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   Plus,
   Receipt,
   Repeat,
@@ -51,6 +53,8 @@ interface InsumosViewProps {
   maceracoes: MaceracaoRecord[];
   loading: boolean;
   activeSubTab: 'compras' | 'custos';
+  mostrarValores: boolean;
+  onToggleMostrarValores: () => void;
   onChangeSubTab: (tab: 'compras' | 'custos') => void;
   onNewCompra: () => void;
   onEditCompra: (c: InsumoCompra) => void;
@@ -66,6 +70,8 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   maceracoes,
   loading,
   activeSubTab,
+  mostrarValores,
+  onToggleMostrarValores,
   onChangeSubTab,
   onNewCompra,
   onEditCompra,
@@ -284,14 +290,39 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
             Insumos & Custos
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={onNewCompra}
-          className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Nova Compra
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleMostrarValores}
+            aria-label={
+              mostrarValores ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
+            }
+            title={
+              mostrarValores ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
+            }
+            className="px-3.5 py-2.5 rounded-xl border border-[#c9a227]/45 bg-[#151515] text-[#f5d97a] hover:border-[#c9a227] hover:bg-[#c9a227]/12 text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {mostrarValores ? (
+              <>
+                <EyeOff className="w-4 h-4" />
+                <span>Ocultar valores</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-4 h-4" />
+                <span>Mostrar valores</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onNewCompra}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Nova Compra
+          </button>
+        </div>
       </div>
 
       {/* Sub-tabs */}
@@ -338,7 +369,9 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 Investido no período
               </p>
               <p className="font-serif text-3xl font-bold text-[#25D366] tabular-nums mt-1">
-                {formatCurrency(subtotaisPorCategoria.geral)}
+                {mostrarValores
+                  ? formatCurrency(subtotaisPorCategoria.geral)
+                  : 'R$ •••••'}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
@@ -354,11 +387,13 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 Ticket médio
               </p>
               <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
-                {comprasNoPeriodo.length > 0
-                  ? formatCurrency(
-                      subtotaisPorCategoria.geral / comprasNoPeriodo.length
-                    )
-                  : formatCurrency(0)}
+                {mostrarValores
+                  ? comprasNoPeriodo.length > 0
+                    ? formatCurrency(
+                        subtotaisPorCategoria.geral / comprasNoPeriodo.length
+                      )
+                    : formatCurrency(0)
+                  : 'R$ •••••'}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
@@ -433,7 +468,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                 }`}
               >
-                Todas · {formatCurrency(subtotaisPorCategoria.geral)}
+                Todas ·{' '}
+                {mostrarValores
+                  ? formatCurrency(subtotaisPorCategoria.geral)
+                  : 'R$ •••••'}
               </button>
               {CATEGORIAS_INSUMO.map((cat) => {
                 const sub = subtotaisPorCategoria.totals[cat.id] || 0;
@@ -448,7 +486,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                     }`}
                   >
-                    {cat.curto} · {formatCurrency(sub)}
+                    {cat.curto} · {mostrarValores ? formatCurrency(sub) : 'R$ •••••'}
                   </button>
                 );
               })}
@@ -534,7 +572,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           Total
                         </span>
                         <span className="font-mono text-lg font-bold text-[#25D366] tabular-nums">
-                          {formatCurrency(total)}
+                          {mostrarValores ? formatCurrency(total) : 'R$ •••••'}
                         </span>
                       </div>
                     </div>
@@ -561,8 +599,10 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                               </span>
                             </div>
                             <div className="font-mono text-right text-[#f5d97a] tabular-nums">
-                              <span>{formatCurrency(it.valor)}</span>
-                              {unitCost > 0 && parsed && (
+                              <span>
+                                {mostrarValores ? formatCurrency(it.valor) : 'R$ •••••'}
+                              </span>
+                              {mostrarValores && unitCost > 0 && parsed && (
                                 <span className="text-[11px] text-[#999999] ml-2">
                                   (
                                   {parsed.tipo === 'unidade'
@@ -580,11 +620,18 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     {(frete > 0 || desconto > 0 || c.obs) && (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#999999]">
                         <div className="font-mono tabular-nums">
-                          {frete > 0 && <span>Frete: {formatCurrency(frete)}</span>}
+                          {frete > 0 && (
+                            <span>
+                              Frete: {mostrarValores ? formatCurrency(frete) : 'R$ •••••'}
+                            </span>
+                          )}
                           {frete > 0 && desconto > 0 && <span className="mx-2">·</span>}
                           {desconto > 0 && (
                             <span className="text-[#25D366]">
-                              Desconto: -{formatCurrency(desconto)}
+                              Desconto:{' '}
+                              {mostrarValores
+                                ? `-${formatCurrency(desconto)}`
+                                : '-R$ •••••'}
                             </span>
                           )}
                         </div>

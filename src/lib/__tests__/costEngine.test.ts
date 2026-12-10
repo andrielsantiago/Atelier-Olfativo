@@ -4,6 +4,7 @@ import {
   calcularCustoPerfumeCatalogo,
   calcularDataFinalMac,
   calcularDiasMac,
+  calcularSimulacaoComFrascosCustom,
   construirIndiceItensInsumo,
   criarConfigCustosPadrao,
   extrairFontesCompartilhaveis,
@@ -444,5 +445,56 @@ describe('extrairFontesCompartilhaveis', () => {
     });
     expect(fontes.some((f) => f.item.includes('Frasco'))).toBe(false);
     expect(fontes.some((f) => f.item.includes('Outra'))).toBe(false);
+  });
+});
+
+describe('calcularSimulacaoComFrascosCustom', () => {
+  it('computes custom bottle sizes (15ml, 60ml) and absorbs leftover liquid across standard and custom bottles', () => {
+    const compras = sampleCompras();
+    const cfg = criarConfigCustosPadrao();
+    cfg.ratearFreteDesconto = false;
+
+    const baseSim = calcularCustoPerfumeCatalogo(
+      {
+        baseId: 'clean-nickson',
+        concentracao: '25',
+        essenciaMlManual: 1.0, // R$ 1.00/ml
+        volumeLote: '50', // 50ml essence @ 25% = 200ml batch total
+        modoCalculoLote: 'essencia',
+        frascosLote: { '30': 0, '50': 1, '100': 0 },
+        absorverSobraCusto: true,
+        tamanhosCatalogo: [50],
+      },
+      compras,
+      cfg
+    );
+
+    const res = calcularSimulacaoComFrascosCustom(baseSim, {
+      tamanhosAtivos: [50],
+      frascosLote: { '30': 0, '50': 1, '100': 0 },
+      customFrascos: [
+        { tam: 15, qtd: 2, custoFrascoUnit: 3.5 }, // 30ml
+        { tam: 60, qtd: 1, custoFrascoUnit: 9.0 }, // 60ml
+      ],
+      absorverSobraCusto: true,
+    });
+
+    // Envasado: 1*50 + 2*15 + 1*60 = 140ml out of 200ml -> 60ml sobra
+    expect(res.volumeEnvasado).toBe(140);
+    expect(res.sobraMl).toBeCloseTo(60, 4);
+    expect(res.sobraRateadaAtiva).toBe(true);
+    expect(res.cards.map((c) => c.tam)).toEqual([15, 50, 60]);
+
+    const card15 = res.cards.find((c) => c.tam === 15)!;
+    expect(card15.isCustom).toBe(true);
+    expect(card15.volEss).toBeCloseTo(3.75, 4);
+    expect(card15.volBase).toBeCloseTo(11.25, 4);
+    expect(card15.custoFrasco).toBeCloseTo(3.5, 4);
+    expect(card15.custoRateioSobra).toBeGreaterThan(0);
+
+    const card60 = res.cards.find((c) => c.tam === 60)!;
+    expect(card60.isCustom).toBe(true);
+    expect(card60.volEss).toBeCloseTo(15, 4);
+    expect(card60.custoRateioSobra).toBeCloseTo(card15.custoRateioSobra * 4, 4);
   });
 });

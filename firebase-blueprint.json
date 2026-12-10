@@ -8,6 +8,7 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "stockModuleEnabled": { "type": "boolean" },
+        "welcomeInsumosSeen": { "type": "boolean" },
         "role": { "type": "string", "enum": ["user", "admin", "super_admin"] },
         "banned": { "type": "boolean" },
         "bannedReason": { "type": "string", "maxLength": 300 },

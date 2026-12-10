@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Calculator, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, Calculator, Plus, X } from 'lucide-react';
 import { CurrencyInput } from './CurrencyInput';
 import {
   BASES_MAC,
   calcularCustoBaseMac,
   calcularCustoPerfumeCatalogo,
+  calcularSimulacaoComFrascosCustom,
   construirIndiceItensInsumo,
   formatCurrency,
   formatMlCost,
@@ -12,6 +13,7 @@ import {
   limparNomeEssenciaSelect,
   listarEssenciasInsumos,
   listarFrascosInsumos,
+  normalizarTexto,
   parseDecimalInput,
   sanitizeDecimalInput,
 } from '../lib/costEngine';
@@ -27,6 +29,13 @@ interface SimuladorCustosViewProps {
   costConfig: CostProductionConfig;
   onGoToCustos: () => void;
   onUseInNewMaceracao: (seed: SimulatorSeedPayload) => void;
+}
+
+interface CustomFrascoSimItem {
+  tam: number;
+  qtd: number;
+  itemKey: string;
+  manualCusto: number;
 }
 
 export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
@@ -54,6 +63,8 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     '50': '',
     '100': '',
   });
+  const [customSizeInput, setCustomSizeInput] = useState('');
+  const [customFrascos, setCustomFrascos] = useState<CustomFrascoSimItem[]>([]);
   const [absorverSobraCusto, setAbsorverSobraCusto] = useState(false);
 
   const indice = useMemo(
@@ -115,6 +126,33 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     indice,
   ]);
 
+  const envaseCompleto = useMemo(() => {
+    const customInputs = customFrascos.map((c) => {
+      const matched = c.itemKey
+        ? frascosDisponiveis.find((f) => f.itemKey === c.itemKey)
+        : undefined;
+      return {
+        tam: c.tam,
+        qtd: c.qtd,
+        custoFrascoUnit: matched ? matched.custoUnit : c.manualCusto,
+      };
+    });
+
+    return calcularSimulacaoComFrascosCustom(simulacao, {
+      tamanhosAtivos,
+      frascosLote,
+      customFrascos: customInputs,
+      absorverSobraCusto,
+    });
+  }, [
+    simulacao,
+    tamanhosAtivos,
+    frascosLote,
+    customFrascos,
+    frascosDisponiveis,
+    absorverSobraCusto,
+  ]);
+
   const handleImportarEssencia = (itemKey: string) => {
     setSelectedInsumoKey(itemKey);
     const found = essenciasDisponiveis.find((x) => x.itemKey === itemKey);
@@ -135,23 +173,84 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
   const handleToggleTamanho = (tam: TamanhoML) => {
     setTamanhosAtivos((prev) => {
       if (prev.includes(tam)) {
-        if (prev.length === 1) return prev;
+        if (prev.length === 1 && customFrascos.length === 0) return prev;
         return prev.filter((t) => t !== tam);
       }
       return [...prev, tam].sort((a, b) => a - b);
     });
   };
 
+  const handleAddCustomSize = () => {
+    const parsed = parseDecimalInput(customSizeInput);
+    const cleanTam = Math.round(parsed * 100) / 100;
+    if (!Number.isFinite(cleanTam) || cleanTam <= 0 || cleanTam > 5000) return;
+
+    if (cleanTam === 30 || cleanTam === 50 || cleanTam === 100) {
+      const stdTam = cleanTam as TamanhoML;
+      setTamanhosAtivos((prev) =>
+        prev.includes(stdTam) ? prev : [...prev, stdTam].sort((a, b) => a - b)
+      );
+      setCustomSizeInput('');
+      return;
+    }
+
+    if (customFrascos.some((c) => Math.abs(c.tam - cleanTam) < 0.001)) {
+      setCustomSizeInput('');
+      return;
+    }
+
+    const tamStr = formatVolumeMl(cleanTam).replace(',', '.');
+    const regexMatch = new RegExp(`\\b${tamStr.replace('.', '[.,]')}\\s*ml\\b`, 'i');
+    const autoBottle = frascosDisponiveis.find((f) =>
+      regexMatch.test(normalizarTexto(f.nome))
+    );
+
+    setCustomFrascos((prev) =>
+      [
+        ...prev,
+        {
+          tam: cleanTam,
+          qtd: 0,
+          itemKey: autoBottle?.itemKey || '',
+          manualCusto: 0,
+        },
+      ].sort((a, b) => a.tam - b.tam)
+    );
+    setCustomSizeInput('');
+  };
+
+  const handleRemoveCustomSize = (tam: number) => {
+    setCustomFrascos((prev) => prev.filter((c) => Math.abs(c.tam - tam) >= 0.001));
+  };
+
   const handleMaxFrasco = (tam: TamanhoML) => {
     const volLote = simulacao.custoLote?.volumeMl || 0;
     if (volLote <= 0) return;
+    const customMl = customFrascos.reduce((sum, c) => sum + c.tam * c.qtd, 0);
     const outrosMl =
       (tam === 30 ? 0 : frascosLote['30'] * 30) +
       (tam === 50 ? 0 : frascosLote['50'] * 50) +
-      (tam === 100 ? 0 : frascosLote['100'] * 100);
+      (tam === 100 ? 0 : frascosLote['100'] * 100) +
+      customMl;
     const restante = Math.max(0, volLote - outrosMl);
     const maxQtd = Math.floor((restante + 0.01) / tam);
     setFrascosLote((prev) => ({ ...prev, [String(tam)]: maxQtd }));
+  };
+
+  const handleMaxCustomFrasco = (tam: number) => {
+    const volLote = simulacao.custoLote?.volumeMl || 0;
+    if (volLote <= 0) return;
+    const stdMl =
+      frascosLote['30'] * 30 + frascosLote['50'] * 50 + frascosLote['100'] * 100;
+    const outrosCustomMl = customFrascos.reduce(
+      (sum, c) => (Math.abs(c.tam - tam) < 0.001 ? sum : sum + c.tam * c.qtd),
+      0
+    );
+    const restante = Math.max(0, volLote - stdMl - outrosCustomMl);
+    const maxQtd = Math.floor((restante + 0.01) / tam);
+    setCustomFrascos((prev) =>
+      prev.map((c) => (Math.abs(c.tam - tam) < 0.001 ? { ...c, qtd: maxQtd } : c))
+    );
   };
 
   const handleEnviarParaMaceracao = () => {
@@ -163,7 +262,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
       essenciaNome: essenciaNome || '',
       essenciaCustoMl: Number(essenciaCustoPorMl.toFixed(4)),
       essenciaModoCusto: selectedInsumoKey ? 'auto' : 'manual',
-      tamanhosCatalogo: tamanhosAtivos,
+      tamanhosCatalogo: tamanhosAtivos.length > 0 ? tamanhosAtivos : [50],
       frascosCustom,
       frascosLote,
       absorverSobraCusto,
@@ -382,7 +481,38 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* Custom Bottle Size Creator */}
+          <div className="p-3 rounded-xl border border-[#2a2a2a] bg-[#111111] space-y-2">
+            <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
+              Tamanho de frasco personalizado (ml)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={customSizeInput}
+                onChange={(e) => setCustomSizeInput(sanitizeDecimalInput(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomSize();
+                  }
+                }}
+                placeholder="Ex.: 15, 60, 120"
+                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomSize}
+                className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#c9a227]/15 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Adicionar frasco</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {([30, 50, 100] as TamanhoML[]).map((tam) => {
               const key = String(tam) as '30' | '50' | '100';
               return (
@@ -437,26 +567,117 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 </div>
               );
             })}
+
+            {customFrascos.map((cf) => (
+              <div
+                key={`custom-${cf.tam}`}
+                className="p-3 rounded-lg border border-[#c9a227]/50 bg-[#111111] space-y-2"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-xs font-bold text-[#f5d97a] truncate">
+                    {formatVolumeMl(cf.tam)}ml
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMaxCustomFrasco(cf.tam)}
+                      className="px-2 py-1 rounded-lg border border-[#c9a227]/60 bg-[#c9a227]/15 text-[10px] font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all duration-150"
+                    >
+                      Máx
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomSize(cf.tam)}
+                      aria-label={`Remover frasco ${formatVolumeMl(cf.tam)}ml`}
+                      title="Remover tamanho personalizado"
+                      className="p-1 rounded-lg text-[#888888] hover:text-[#ff6b6b] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={cf.qtd === 0 ? '' : String(cf.qtd)}
+                  onChange={(e) => {
+                    const qtd = Math.max(
+                      0,
+                      parseInt(e.target.value.replace(/\D/g, '') || '0', 10) || 0
+                    );
+                    setCustomFrascos((prev) =>
+                      prev.map((item) =>
+                        Math.abs(item.tam - cf.tam) < 0.001 ? { ...item, qtd } : item
+                      )
+                    );
+                  }}
+                  className="w-full px-2 py-1.5 rounded border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                />
+                {frascosDisponiveis.length > 0 && (
+                  <select
+                    value={cf.itemKey}
+                    onChange={(e) =>
+                      setCustomFrascos((prev) =>
+                        prev.map((item) =>
+                          Math.abs(item.tam - cf.tam) < 0.001
+                            ? { ...item, itemKey: e.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full px-1.5 py-1.5 rounded border border-[#3a3a3a] bg-[#0d0d0d] text-[10px] text-[#cccccc] focus:outline-none focus:border-[#c9a227]"
+                  >
+                    <option value="">Valor do frasco (manual)</option>
+                    {frascosDisponiveis.map((f) => (
+                      <option key={f.itemKey} value={f.itemKey}>
+                        {f.nome} ({formatCurrency(f.custoUnit)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {!cf.itemKey && (
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-wider text-[#888888] mb-0.5">
+                      Custo frasco (un)
+                    </span>
+                    <CurrencyInput
+                      compact
+                      value={cf.manualCusto}
+                      onChange={(val) =>
+                        setCustomFrascos((prev) =>
+                          prev.map((item) =>
+                            Math.abs(item.tam - cf.tam) < 0.001
+                              ? { ...item, manualCusto: val }
+                              : item
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
 
-          {simulacao.volumeEnvasado > 0 && (
+          {envaseCompleto.volumeEnvasado > 0 && (
             <div className="p-3 rounded-lg border border-[#2a2a2a] bg-[#111111] space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                 <span className="text-[#cccccc]">
                   Envasado:{' '}
                   <strong className="text-[#f5d97a]">
-                    {formatVolumeMl(simulacao.volumeEnvasado)}ml
+                    {formatVolumeMl(envaseCompleto.volumeEnvasado)}ml
                   </strong>
                 </span>
                 <span
                   className={
-                    simulacao.sobraMl < 0
+                    envaseCompleto.sobraMl < 0
                       ? 'text-[#ff6b6b] font-bold'
                       : 'text-[#25D366] font-semibold'
                   }
                 >
-                  Sobra: {formatVolumeMl(simulacao.sobraMl)}ml (
-                  {formatCurrency(simulacao.custoSobra)})
+                  Sobra: {formatVolumeMl(envaseCompleto.sobraMl)}ml (
+                  {formatCurrency(envaseCompleto.custoSobra)})
                 </span>
               </div>
               <label className="inline-flex items-center gap-2 cursor-pointer text-[#eeeeee]">
@@ -472,7 +693,7 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-            <span className="text-[#999999]">Exibir tamanhos:</span>
+            <span className="text-[#999999]">Exibir tamanhos padrão:</span>
             {([30, 50, 100] as TamanhoML[]).map((tam) => (
               <label key={tam} className="inline-flex items-center gap-1.5 cursor-pointer text-[#eeeeee]">
                 <input
@@ -488,79 +709,78 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
         </div>
       </div>
 
-      {/* Breakdown Cards per Size */}
+      {/* Breakdown Cards per Size (Standard + Custom sorted ascending) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {tamanhosAtivos.map((tam) => {
-          const b = simulacao.tamanhos[tam];
-          return (
-            <div
-              key={tam}
-              className="p-5 rounded-xl border border-[#333333] bg-[#151515] space-y-3"
-            >
-              <div className="flex items-baseline justify-between border-b border-[#2a2a2a] pb-3">
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227] font-semibold">
-                    Frasco Final
-                  </p>
-                  <h3 className="font-serif text-2xl font-bold text-[#f5d97a]">
-                    {tam} ml
-                  </h3>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                    Custo total
-                  </span>
-                  <span className="font-mono text-2xl font-bold text-[#25D366] tabular-nums">
-                    {formatCurrency(b.total)}
-                  </span>
-                </div>
+        {envaseCompleto.cards.map((b) => (
+          <div
+            key={`${b.isCustom ? 'custom' : 'std'}-${b.tam}`}
+            className={`p-5 rounded-xl border bg-[#151515] space-y-3 ${
+              b.isCustom ? 'border-[#c9a227]/55' : 'border-[#333333]'
+            }`}
+          >
+            <div className="flex items-baseline justify-between border-b border-[#2a2a2a] pb-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227] font-semibold">
+                  {b.isCustom ? 'Frasco Personalizado' : 'Frasco Final'}
+                </p>
+                <h3 className="font-serif text-2xl font-bold text-[#f5d97a]">
+                  {formatVolumeMl(b.tam)} ml
+                </h3>
               </div>
-
-              <div className="space-y-1.5 text-xs font-mono tabular-nums">
-                <div className="flex justify-between text-[#bbbbbb]">
-                  <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
-                  <span>{formatCurrency(b.custoEss)}</span>
-                </div>
-                <div className="flex justify-between text-[#bbbbbb]">
-                  <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
-                  <span>{formatCurrency(b.custoBase)}</span>
-                </div>
-                {b.custoRateioSobra > 0 && (
-                  <div className="flex justify-between text-[#ff9800]">
-                    <span>Rateio da sobra</span>
-                    <span>{formatCurrency(b.custoRateioSobra)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between font-bold text-[#f5d97a] pt-1.5 border-t border-[#2a2a2a]">
-                  <span>Total líquido</span>
-                  <span>{formatCurrency(b.custoLiquido)}</span>
-                </div>
-                <div className="flex justify-between text-[#bbbbbb] pt-1">
-                  <span>Frasco {tam}ml</span>
-                  <span>{formatCurrency(b.custoFrasco)}</span>
-                </div>
-                <div className="flex justify-between text-[#bbbbbb]">
-                  <span>Caixa</span>
-                  <span>{formatCurrency(b.custoCaixa)}</span>
-                </div>
-                <div className="flex justify-between text-[#bbbbbb]">
-                  <span>Etiqueta</span>
-                  <span>{formatCurrency(b.custoEtiqueta)}</span>
-                </div>
-                <div className="flex justify-between text-[#bbbbbb]">
-                  <span>Sacola</span>
-                  <span>{formatCurrency(b.custoSacola)}</span>
-                </div>
-                {b.extras.map((ex) => (
-                  <div key={ex.itemKey} className="flex justify-between text-[#bbbbbb]">
-                    <span>{ex.nome}</span>
-                    <span>{formatCurrency(ex.custoUn)}</span>
-                  </div>
-                ))}
+              <div className="text-right">
+                <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
+                  Custo total
+                </span>
+                <span className="font-mono text-2xl font-bold text-[#25D366] tabular-nums">
+                  {formatCurrency(b.total)}
+                </span>
               </div>
             </div>
-          );
-        })}
+
+            <div className="space-y-1.5 text-xs font-mono tabular-nums">
+              <div className="flex justify-between text-[#bbbbbb]">
+                <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
+                <span>{formatCurrency(b.custoEss)}</span>
+              </div>
+              <div className="flex justify-between text-[#bbbbbb]">
+                <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
+                <span>{formatCurrency(b.custoBase)}</span>
+              </div>
+              {b.custoRateioSobra > 0 && (
+                <div className="flex justify-between text-[#ff9800]">
+                  <span>Rateio da sobra</span>
+                  <span>{formatCurrency(b.custoRateioSobra)}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold text-[#f5d97a] pt-1.5 border-t border-[#2a2a2a]">
+                <span>Total líquido</span>
+                <span>{formatCurrency(b.custoLiquido)}</span>
+              </div>
+              <div className="flex justify-between text-[#bbbbbb] pt-1">
+                <span>Frasco {formatVolumeMl(b.tam)}ml</span>
+                <span>{formatCurrency(b.custoFrasco)}</span>
+              </div>
+              <div className="flex justify-between text-[#bbbbbb]">
+                <span>Caixa</span>
+                <span>{formatCurrency(b.custoCaixa)}</span>
+              </div>
+              <div className="flex justify-between text-[#bbbbbb]">
+                <span>Etiqueta</span>
+                <span>{formatCurrency(b.custoEtiqueta)}</span>
+              </div>
+              <div className="flex justify-between text-[#bbbbbb]">
+                <span>Sacola</span>
+                <span>{formatCurrency(b.custoSacola)}</span>
+              </div>
+              {b.extras.map((ex) => (
+                <div key={ex.itemKey} className="flex justify-between text-[#bbbbbb]">
+                  <span>{ex.nome}</span>
+                  <span>{formatCurrency(ex.custoUn)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

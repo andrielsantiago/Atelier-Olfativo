@@ -291,6 +291,32 @@ export interface TamanhoCostBreakdown {
   total: number;
 }
 
+export interface CustomFrascoCostInput {
+  tam: number;
+  qtd: number;
+  custoFrascoUnit: number;
+}
+
+export interface TamanhoCustomCostBreakdown {
+  tam: number;
+  isCustom: boolean;
+  qtd: number;
+  volEss: number;
+  volBase: number;
+  custoEss: number;
+  custoBase: number;
+  custoRateioSobra: number;
+  custoLiquido: number;
+  custoFrasco: number;
+  custoCaixa: number;
+  custoEtiqueta: number;
+  custoSacola: number;
+  custoExtras: number;
+  extras: Array<{ itemKey: string; nome: string; custoUn: number }>;
+  custoEmbalagem: number;
+  total: number;
+}
+
 export interface PerfumeCatalogCostResult {
   concPct: number;
   essenciaMl: number;

@@ -2,6 +2,7 @@ import {
   BaseCostCalculation,
   BaseMacDefinition,
   CostProductionConfig,
+  CustomFrascoCostInput,
   EmbalagemExtraInfo,
   EssenciaInsumoOption,
   IndexedInsumoItem,
@@ -18,6 +19,7 @@ import {
   ResolvedEmbalagemResult,
   SharedInsumoSource,
   TamanhoCostBreakdown,
+  TamanhoCustomCostBreakdown,
   TamanhoML,
 } from '../types/atelier';
 
@@ -1286,6 +1288,112 @@ export function calcularCustoPerfumeCatalogo(
     custoSobra,
     sobraRateadaAtiva,
     faltas,
+  };
+}
+
+export function calcularSimulacaoComFrascosCustom(
+  simulacao: PerfumeCatalogCostResult,
+  params: {
+    tamanhosAtivos: TamanhoML[];
+    frascosLote: Partial<Record<'30' | '50' | '100', number>>;
+    customFrascos: CustomFrascoCostInput[];
+    absorverSobraCusto: boolean;
+  }
+): {
+  volumeEnvasado: number;
+  sobraMl: number;
+  custoSobra: number;
+  sobraRateadaAtiva: boolean;
+  cards: TamanhoCustomCostBreakdown[];
+} {
+  const q30 = Math.max(0, parseInt(String(params.frascosLote['30'] || 0), 10) || 0);
+  const q50 = Math.max(0, parseInt(String(params.frascosLote['50'] || 0), 10) || 0);
+  const q100 = Math.max(0, parseInt(String(params.frascosLote['100'] || 0), 10) || 0);
+  const customClean = (params.customFrascos || []).filter((c) => c.tam > 0);
+
+  const volumeEnvasado =
+    q30 * 30 +
+    q50 * 50 +
+    q100 * 100 +
+    customClean.reduce((sum, c) => sum + c.tam * Math.max(0, Math.floor(c.qtd || 0)), 0);
+
+  const volLote = simulacao.custoLote?.volumeMl || 0;
+  const sobraMl = volLote > 0 ? volLote - volumeEnvasado : 0;
+  const concFrac = simulacao.concPct / 100;
+  const custoLiqPorMl =
+    concFrac * simulacao.essenciaMl + (1 - concFrac) * simulacao.baseInfo.custoPorMl;
+  const custoSobra = sobraMl > 0 ? sobraMl * custoLiqPorMl : 0;
+  const sobraRateadaAtiva = Boolean(
+    params.absorverSobraCusto &&
+      simulacao.custoLote &&
+      volumeEnvasado > 0 &&
+      sobraMl > 0.01
+  );
+  const extraPorMlSobra = sobraRateadaAtiva ? custoSobra / volumeEnvasado : 0;
+
+  const refExtras = simulacao.tamanhos[30]?.extras || [];
+  const custoExtras = simulacao.tamanhos[30]?.custoExtras || 0;
+  const custoCaixa = simulacao.emb.caixa.custoUn;
+  const custoEtiqueta = simulacao.emb.etiqueta.custoUn;
+  const custoSacola = simulacao.emb.sacola.custoUn;
+
+  const buildCard = (
+    tam: number,
+    isCustom: boolean,
+    qtd: number,
+    custoFrasco: number
+  ): TamanhoCustomCostBreakdown => {
+    const volEss = tam * concFrac;
+    const volBase = tam * (1 - concFrac);
+    const custoEss = volEss * simulacao.essenciaMl;
+    const custoBase = volBase * simulacao.baseInfo.custoPorMl;
+    const custoRateioSobra =
+      sobraRateadaAtiva && qtd > 0 ? tam * extraPorMlSobra : 0;
+    const custoLiquido = custoEss + custoBase + custoRateioSobra;
+    const custoEmbalagem =
+      custoFrasco + custoCaixa + custoEtiqueta + custoSacola + custoExtras;
+    return {
+      tam,
+      isCustom,
+      qtd,
+      volEss,
+      volBase,
+      custoEss,
+      custoBase,
+      custoRateioSobra,
+      custoLiquido,
+      custoFrasco,
+      custoCaixa,
+      custoEtiqueta,
+      custoSacola,
+      custoExtras,
+      extras: refExtras,
+      custoEmbalagem,
+      total: custoLiquido + custoEmbalagem,
+    };
+  };
+
+  const cards: TamanhoCustomCostBreakdown[] = [];
+  params.tamanhosAtivos.forEach((tam) => {
+    const qtd =
+      tam === 30 ? q30 : tam === 50 ? q50 : q100;
+    const custoFrasco = simulacao.emb[`frasco${tam}`].custoUn;
+    cards.push(buildCard(tam, false, qtd, custoFrasco));
+  });
+
+  customClean.forEach((c) => {
+    const qtd = Math.max(0, Math.floor(c.qtd || 0));
+    cards.push(buildCard(c.tam, true, qtd, Math.max(0, Number(c.custoFrascoUnit || 0))));
+  });
+
+  cards.sort((a, b) => a.tam - b.tam);
+
+  return {
+    volumeEnvasado,
+    sobraMl,
+    custoSobra,
+    sobraRateadaAtiva,
+    cards,
   };
 }
 

@@ -3,6 +3,8 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   Calculator,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FlaskConical,
   LogOut,
   Package,
@@ -33,6 +35,7 @@ import { auth } from './lib/firebase';
 import {
   AppUserProfile,
   ensureUserProfile,
+  markWelcomeInsumosSeen,
   subscribeAtelierData,
   subscribeCurrentUserProfile,
 } from './lib/atelierFirestore';
@@ -123,6 +126,9 @@ function AppShell() {
   const [editingCompra, setEditingCompra] = useState<InsumoCompra | null>(null);
   const [repeatCompra, setRepeatCompra] = useState<InsumoCompra | null>(null);
 
+  const [mostrarValorGasto, setMostrarValorGasto] = useState(false);
+  const [welcomeDismissedUid, setWelcomeDismissedUid] = useState<string | null>(null);
+
   useEffect(() => {
     const onPopState = () => setSharedFichaToken(readFichaParamFromUrl());
     window.addEventListener('popstate', onPopState);
@@ -146,6 +152,7 @@ function AppShell() {
     setCompraModalOpen(false);
     setEditingCompra(null);
     setRepeatCompra(null);
+    setMostrarValorGasto(false);
   };
 
   useEffect(() => {
@@ -413,6 +420,36 @@ function AppShell() {
 
   const canAccessAdmin = user.role === 'super_admin' || user.role === 'admin';
 
+  const hasSeenWelcomeInStorage = (() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(`bancada_welcome_insumos_seen_${user.uid}`) === '1';
+    } catch {
+      return false;
+    }
+  })();
+
+  const showFirstLoginModal =
+    !user.welcomeInsumosSeen &&
+    welcomeDismissedUid !== user.uid &&
+    !hasSeenWelcomeInStorage;
+
+  const dismissFirstLoginModal = (goToInsumos = false) => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(`bancada_welcome_insumos_seen_${user.uid}`, '1');
+      } catch {
+        // ignore storage quota/privacy errors
+      }
+    }
+    setWelcomeDismissedUid(user.uid);
+    setUser((prev) => (prev ? { ...prev, welcomeInsumosSeen: true } : prev));
+    void markWelcomeInsumosSeen(user.uid).catch(() => {});
+    if (goToInsumos) {
+      selectSection('insumos', { insumosSub: 'compras' });
+    }
+  };
+
   const navItems: Array<{ id: AppTab; label: string }> = [
     { id: 'maceracao', label: 'Maceração' },
     { id: 'insumos', label: 'Insumos' },
@@ -655,9 +692,16 @@ function AppShell() {
 
           {/* Row 3: Wide Feature Summary Cards (Insumos & Gastos + Simulador de Custos) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3">
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => selectSection('insumos', { insumosSub: 'compras' })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectSection('insumos', { insumosSub: 'compras' });
+                }
+              }}
               className={`rounded-xl border px-4 py-3.5 min-h-[82px] flex items-center justify-between gap-4 text-left transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:-translate-y-0.5 cursor-pointer ${
                 tab === 'insumos' && insumosSubTab === 'compras'
                   ? 'border-[#c9a227] bg-gradient-to-br from-[#c9a227]/18 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
@@ -686,16 +730,40 @@ function AppShell() {
                 </div>
               </div>
 
-              <div className="shrink-0 text-right">
-                <div className="font-serif text-base sm:text-lg font-bold text-[#f5d97a] tabular-nums whitespace-nowrap">
-                  {formatCurrency(totalInvestidoInsumos)}
+              <div className="shrink-0 flex items-center gap-2.5">
+                <div className="text-right">
+                  <div className="font-serif text-base sm:text-lg font-bold text-[#f5d97a] tabular-nums whitespace-nowrap">
+                    {mostrarValorGasto
+                      ? formatCurrency(totalInvestidoInsumos)
+                      : 'R$ •••••'}
+                  </div>
+                  <div className="text-[11px] font-medium text-[#999999] tabular-nums whitespace-nowrap mt-0.5">
+                    {compras.length} compra{compras.length === 1 ? '' : 's'} ({totalItensComprados}{' '}
+                    ite{totalItensComprados === 1 ? 'm' : 'ns'})
+                  </div>
                 </div>
-                <div className="text-[11px] font-medium text-[#999999] tabular-nums whitespace-nowrap mt-0.5">
-                  {compras.length} compra{compras.length === 1 ? '' : 's'} ({totalItensComprados}{' '}
-                  ite{totalItensComprados === 1 ? 'm' : 'ns'})
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMostrarValorGasto((v) => !v);
+                  }}
+                  aria-label={
+                    mostrarValorGasto ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
+                  }
+                  title={
+                    mostrarValorGasto ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
+                  }
+                  className="p-2 rounded-lg border border-[#c9a227]/40 bg-[#111111]/90 text-[#f5d97a] hover:border-[#c9a227] hover:bg-[#c9a227]/15 transition-colors cursor-pointer"
+                >
+                  {mostrarValorGasto ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
               </div>
-            </button>
+            </div>
 
             <button
               type="button"
@@ -703,7 +771,7 @@ function AppShell() {
               className={`rounded-xl border px-4 py-3.5 min-h-[82px] flex items-center justify-between gap-4 text-left transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:-translate-y-0.5 cursor-pointer ${
                 tab === 'simulador'
                   ? 'border-[#c9a227] bg-gradient-to-br from-[#25D366]/14 via-[#c9a227]/14 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
-                  : 'border-[#c9a227]/40 bg-gradient-to-br from-[#25D366]/8 via-[#c9a227]/8 to-[#151515] hover:border-[#c9a227]'
+                  : 'border-[#c9a227]/40 bg-gradient-to-br from-[#25D366]/8 via-[#c9a227]/8 to-[#151515] hover:border-[#c9a27]'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -721,14 +789,14 @@ function AppShell() {
                     Simulador de Custos
                   </span>
                   <span className="block text-[11px] text-[#999999] leading-snug mt-1">
-                    Teste uma essência (R$ e ml), escolha a base e % para ver 30ml, 50ml e 100ml
+                    Teste uma essência (R$ e ml), escolha a base e % para ver 30ml, 50ml, 100ml ou personalizado
                   </span>
                 </div>
               </div>
 
               <div className="shrink-0 text-right">
                 <div className="font-serif text-sm sm:text-base font-bold text-[#25D366] tabular-nums whitespace-nowrap">
-                  30 · 50 · 100ml
+                  30 · 50 · 100ml+
                 </div>
                 <div className="text-[11px] font-medium text-[#999999] whitespace-nowrap mt-0.5">
                   Base + Essência + %
@@ -797,6 +865,8 @@ function AppShell() {
                 maceracoes={maceracoes}
                 loading={loadingData}
                 activeSubTab={insumosSubTab}
+                mostrarValores={mostrarValorGasto}
+                onToggleMostrarValores={() => setMostrarValorGasto((v) => !v)}
                 onChangeSubTab={setInsumosSubTab}
                 onNewCompra={openNewCompra}
                 onEditCompra={openEditCompra}
@@ -878,6 +948,65 @@ function AppShell() {
           setInsumosSubTab('compras');
         }}
       />
+
+      {showFirstLoginModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-insumos-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#c9a227]/60 bg-[#151515] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.75)] space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl border border-[#c9a227]/50 bg-[#c9a227]/15 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5 text-[#f5d97a]" />
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
+                  Primeiro Acesso · Bancada Olfativa
+                </p>
+                <h2
+                  id="welcome-insumos-title"
+                  className="font-serif text-xl font-bold text-[#f5d97a]"
+                >
+                  Cadastre seus insumos primeiro
+                </h2>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#dddddd] leading-relaxed">
+              Para que a sua Bancada Olfativa funcione com{' '}
+              <strong className="text-[#f5d97a]">100% de eficácia</strong>, é
+              necessário cadastrar todos os seus insumos logo no início
+              (essências, álcool/bases, aditivos, frascos e embalagens).
+            </p>
+
+            <div className="p-3 rounded-xl border border-[#2a2a2a] bg-[#111111] text-[11px] text-[#aaaaaa] leading-relaxed">
+              Com os insumos registrados, os custos das bases, o Simulador de
+              Custos e as Fichas de Maceração serão preenchidos e calculados
+              automaticamente com o último preço pago. Esta mensagem aparece
+              somente neste primeiro acesso.
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => dismissFirstLoginModal(false)}
+                className="px-4 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs font-semibold text-[#cccccc] hover:text-white hover:border-[#555555] cursor-pointer transition-all duration-150"
+              >
+                Entendi
+              </button>
+              <button
+                type="button"
+                onClick={() => dismissFirstLoginModal(true)}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 cursor-pointer transition-all duration-150"
+              >
+                Cadastrar Insumos agora
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

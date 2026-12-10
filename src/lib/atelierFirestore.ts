@@ -48,6 +48,7 @@ export interface AppUserProfile {
   name: string;
   email: string;
   stockModuleEnabled: boolean;
+  welcomeInsumosSeen: boolean;
   role: UserRole;
   banned: boolean;
   bannedReason: string;
@@ -141,15 +142,18 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
     const superAdmin = isSuperAdminEmail(email);
 
     let stockModuleEnabled = true;
+    let welcomeInsumosSeen = true;
     let banned = false;
     let bannedReason = '';
     let resolvedName = displayName;
 
     if (!snap.exists()) {
+      welcomeInsumosSeen = false;
       await setDoc(userRef, {
         uid: user.uid,
         displayName,
         stockModuleEnabled: true,
+        welcomeInsumosSeen: false,
         role: superAdmin ? 'super_admin' : 'user',
         banned: false,
         bannedReason: '',
@@ -162,6 +166,8 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
     } else {
       const data = snap.data();
       stockModuleEnabled = Boolean(data.stockModuleEnabled);
+      welcomeInsumosSeen =
+        'welcomeInsumosSeen' in data ? Boolean(data.welcomeInsumosSeen) : true;
       resolvedName = String(data.displayName || displayName);
       banned = superAdmin ? false : Boolean(data.banned);
       bannedReason = superAdmin ? '' : String(data.bannedReason || '');
@@ -209,6 +215,7 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
       name: resolvedName,
       email,
       stockModuleEnabled,
+      welcomeInsumosSeen,
       role,
       banned,
       bannedReason,
@@ -222,12 +229,25 @@ export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
   }
 }
 
+export async function markWelcomeInsumosSeen(uid: string): Promise<void> {
+  const userPath = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      welcomeInsumosSeen: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
 export function subscribeCurrentUserProfile(
   uid: string,
   email: string,
   onChange: (patch: {
     name: string;
     stockModuleEnabled: boolean;
+    welcomeInsumosSeen: boolean;
     role: UserRole;
     banned: boolean;
     bannedReason: string;
@@ -248,6 +268,10 @@ export function subscribeCurrentUserProfile(
     onChange({
       name: String(latestUser.displayName || email.split('@')[0] || 'Perfumista'),
       stockModuleEnabled: Boolean(latestUser.stockModuleEnabled),
+      welcomeInsumosSeen:
+        'welcomeInsumosSeen' in latestUser
+          ? Boolean(latestUser.welcomeInsumosSeen)
+          : true,
       role,
       banned: superAdmin ? false : Boolean(latestUser.banned),
       bannedReason: superAdmin ? '' : String(latestUser.bannedReason || ''),
