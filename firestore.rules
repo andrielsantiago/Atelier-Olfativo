@@ -435,7 +435,7 @@ service cloud.firestore {
             && (!('role' in existing()) || existing().role != 'super_admin')
             && (!('role' in incoming()) || incoming().role in ['user', 'admin'])
             && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
-            && (!('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['bannedBy']) || !('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
           ) || (
             isPromotedAdmin()
             && userId != request.auth.uid
@@ -443,7 +443,7 @@ service cloud.firestore {
             && (!('role' in existing()) || existing().role == 'user')
             && !exists(/databases/$(database)/documents/admins/$(userId))
             && incoming().diff(existing()).affectedKeys().hasOnly(['banned', 'bannedReason', 'bannedBy', 'bannedAt', 'updatedAt'])
-            && (!('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['bannedBy']) || !('bannedBy' in incoming()) || incoming().bannedBy == '' || incoming().bannedBy == request.auth.uid)
           )
         );
       allow delete: if false;
