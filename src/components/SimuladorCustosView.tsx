@@ -6,9 +6,12 @@ import {
   calcularCustoBaseMac,
   calcularCustoPerfumeCatalogo,
   calcularSimulacaoComFrascosCustom,
+  combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
+  extrairNumeroEUnidade,
   formatCurrency,
   formatMlCost,
+  formatUnitCost,
   formatVolumeMl,
   limparNomeEssenciaSelect,
   listarEssenciasInsumos,
@@ -48,10 +51,12 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
   const [concentracao, setConcentracao] = useState('26');
   const [essenciaValorPago, setEssenciaValorPago] = useState(120);
   const [essenciaQtdCompradaInput, setEssenciaQtdCompradaInput] = useState('100');
+  const [essenciaQtdCompradaUnidade, setEssenciaQtdCompradaUnidade] = useState<'ml' | 'g'>('ml');
   const [selectedInsumoKey, setSelectedInsumoKey] = useState('');
   const [essenciaNome, setEssenciaNome] = useState('');
 
   const [essenciaUsadaLoteInput, setEssenciaUsadaLoteInput] = useState('100');
+  const [essenciaUsadaLoteUnidade, setEssenciaUsadaLoteUnidade] = useState<'ml' | 'g'>('ml');
   const [tamanhosAtivos, setTamanhosAtivos] = useState<TamanhoML[]>([30, 50, 100]);
   const [frascosLote, setFrascosLote] = useState<Record<'30' | '50' | '100', number>>({
     '30': 0,
@@ -100,7 +105,12 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
         baseId,
         concentracao,
         essenciaMlManual: essenciaCustoPorMl,
-        volumeLote: String(essenciaUsadaLoteMl || 0),
+        volumeLote:
+          combinarQuantidadeUnidade(
+            essenciaUsadaLoteInput,
+            essenciaUsadaLoteUnidade,
+            true
+          ) || '0',
         modoCalculoLote: 'essencia',
         essenciaLoteMl: essenciaUsadaLoteMl || 0,
         frascosLote,
@@ -116,6 +126,8 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     baseId,
     concentracao,
     essenciaCustoPorMl,
+    essenciaUsadaLoteInput,
+    essenciaUsadaLoteUnidade,
     essenciaUsadaLoteMl,
     frascosLote,
     absorverSobraCusto,
@@ -161,7 +173,15 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     if (found.custoEfetivo > 0) {
       setEssenciaValorPago(Number(found.custoEfetivo.toFixed(2)));
     }
-    if (found.temMedida && found.custoUnit > 0) {
+    const parsedFound = extrairNumeroEUnidade(found.quantidade, 'ml');
+    const unitFound: 'ml' | 'g' = parsedFound.unidade === 'g' ? 'g' : 'ml';
+    setEssenciaQtdCompradaUnidade(unitFound);
+    setEssenciaUsadaLoteUnidade(unitFound);
+    const numFound = parseDecimalInput(parsedFound.numero);
+    if (numFound > 0) {
+      setEssenciaQtdCompradaInput(parsedFound.numero);
+      setEssenciaUsadaLoteInput(parsedFound.numero);
+    } else if (found.temMedida && found.custoUnit > 0) {
       const mlAprox = Math.round(found.custoEfetivo / found.custoUnit);
       if (mlAprox > 0) {
         setEssenciaQtdCompradaInput(String(mlAprox));
@@ -257,7 +277,12 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     onUseInNewMaceracao({
       baseId,
       concentracao,
-      volumeLote: String(essenciaUsadaLoteMl || 100),
+      volumeLote:
+        combinarQuantidadeUnidade(
+          essenciaUsadaLoteInput,
+          essenciaUsadaLoteUnidade,
+          true
+        ) || `100${essenciaUsadaLoteUnidade}`,
       essenciaInsumoKey: selectedInsumoKey,
       essenciaNome: essenciaNome || '',
       essenciaCustoMl: Number(essenciaCustoPorMl.toFixed(4)),
@@ -330,45 +355,63 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                 className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
               >
                 <option value="">Preencher valores manualmente...</option>
-                {essenciasDisponiveis.map((es) => (
-                  <option key={es.itemKey} value={es.itemKey}>
-                    {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
-                    {es.temMedida ? formatMlCost(es.custoUnit) : formatCurrency(es.custoEfetivo)}
-                    )
-                  </option>
-                ))}
+                {essenciasDisponiveis.map((es) => {
+                  const esUnit = extrairNumeroEUnidade(es.quantidade, 'ml').unidade;
+                  return (
+                    <option key={es.itemKey} value={es.itemKey}>
+                      {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
+                      {es.temMedida
+                        ? formatUnitCost(es.custoUnit, esUnit)
+                        : formatCurrency(es.custoEfetivo)}
+                      )
+                    </option>
+                  );
+                })}
               </select>
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-4">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Valor pago na essência
               </label>
               <CurrencyInput value={essenciaValorPago} onChange={setEssenciaValorPago} />
             </div>
-            <div>
+            <div className="sm:col-span-5">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                Qtd comprada (ml ou g)
+                Qtd comprada
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={essenciaQtdCompradaInput}
-                onChange={(e) =>
-                  setEssenciaQtdCompradaInput(sanitizeDecimalInput(e.target.value))
-                }
-                placeholder="Ex.: 100"
-                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
-              />
+              <div className="flex items-stretch gap-1.5">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={essenciaQtdCompradaInput}
+                  onChange={(e) =>
+                    setEssenciaQtdCompradaInput(sanitizeDecimalInput(e.target.value))
+                  }
+                  placeholder="Ex.: 100"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                />
+                <select
+                  value={essenciaQtdCompradaUnidade}
+                  onChange={(e) =>
+                    setEssenciaQtdCompradaUnidade(e.target.value === 'g' ? 'g' : 'ml')
+                  }
+                  aria-label="Unidade da quantidade comprada"
+                  className="w-[66px] shrink-0 px-2 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs font-semibold text-[#f5d97a] focus:outline-none focus:border-[#c9a227] cursor-pointer"
+                >
+                  <option value="ml">ml</option>
+                  <option value="g">g</option>
+                </select>
+              </div>
             </div>
-            <div className="p-2.5 rounded-lg border border-[#2a2a2a] bg-[#111111] flex flex-col justify-center">
+            <div className="sm:col-span-3 p-2.5 rounded-lg border border-[#2a2a2a] bg-[#111111] flex flex-col justify-center">
               <span className="text-[10px] uppercase tracking-wider text-[#888888] font-semibold">
-                Custo por ml
+                Custo por {essenciaQtdCompradaUnidade}
               </span>
               <span className="font-mono text-sm font-bold text-[#25D366] tabular-nums">
-                {formatMlCost(essenciaCustoPorMl)}
+                {formatUnitCost(essenciaCustoPorMl, essenciaQtdCompradaUnidade)}
               </span>
             </div>
           </div>
@@ -426,18 +469,31 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
 
             <div>
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                Essência usada neste lote (ml)
+                Essência usada neste lote
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={essenciaUsadaLoteInput}
-                onChange={(e) =>
-                  setEssenciaUsadaLoteInput(sanitizeDecimalInput(e.target.value))
-                }
-                placeholder="Ex.: 100"
-                className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
-              />
+              <div className="flex items-stretch gap-1.5">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={essenciaUsadaLoteInput}
+                  onChange={(e) =>
+                    setEssenciaUsadaLoteInput(sanitizeDecimalInput(e.target.value))
+                  }
+                  placeholder="Ex.: 100"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                />
+                <select
+                  value={essenciaUsadaLoteUnidade}
+                  onChange={(e) =>
+                    setEssenciaUsadaLoteUnidade(e.target.value === 'g' ? 'g' : 'ml')
+                  }
+                  aria-label="Unidade da essência usada no lote"
+                  className="w-[68px] shrink-0 px-2 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs font-semibold text-[#f5d97a] focus:outline-none focus:border-[#c9a227] cursor-pointer"
+                >
+                  <option value="ml">ml</option>
+                  <option value="g">g</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -484,23 +540,28 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           {/* Custom Bottle Size Creator */}
           <div className="p-3 rounded-xl border border-[#2a2a2a] bg-[#111111] space-y-2">
             <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
-              Tamanho de frasco personalizado (ml)
+              Tamanho de frasco personalizado
             </label>
             <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={customSizeInput}
-                onChange={(e) => setCustomSizeInput(sanitizeDecimalInput(e.target.value))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddCustomSize();
-                  }
-                }}
-                placeholder="Ex.: 15, 60, 120"
-                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
-              />
+              <div className="flex flex-1 min-w-0 items-stretch">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={customSizeInput}
+                  onChange={(e) => setCustomSizeInput(sanitizeDecimalInput(e.target.value))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomSize();
+                    }
+                  }}
+                  placeholder="Ex.: 15, 60, 120"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-l-lg border border-r-0 border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+                />
+                <span className="px-2.5 py-2 rounded-r-lg border border-[#3a3a3a] bg-[#161616] font-mono text-xs font-semibold text-[#c9a227] flex items-center shrink-0">
+                  ml
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleAddCustomSize}

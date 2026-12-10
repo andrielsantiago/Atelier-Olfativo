@@ -355,14 +355,26 @@ export function formatCurrency(v: number): string {
   });
 }
 
-export function formatMlCost(v: number): string {
+export type QuantidadeUnidade = 'ml' | 'g' | 'un';
+
+export function formatUnitCost(
+  v: number,
+  unidade: QuantidadeUnidade = 'ml'
+): string {
+  if (unidade === 'un') {
+    return `${formatCurrency(v)}/un`;
+  }
   const n = Number(v || 0);
-  if (!Number.isFinite(n) || n <= 0) return 'R$ 0,00/ml';
+  if (!Number.isFinite(n) || n <= 0) return `R$ 0,00/${unidade}`;
   const d4 = Number(n.toFixed(4));
   let dec = 4;
   if (Math.abs(d4 - Number(n.toFixed(2))) < 0.0001) dec = 2;
   else if (Math.abs(d4 - Number(n.toFixed(3))) < 0.0001) dec = 3;
-  return 'R$ ' + n.toFixed(dec).replace('.', ',') + '/ml';
+  return 'R$ ' + n.toFixed(dec).replace('.', ',') + '/' + unidade;
+}
+
+export function formatMlCost(v: number): string {
+  return formatUnitCost(v, 'ml');
 }
 
 export function formatVolumeMl(n: number): string {
@@ -549,6 +561,69 @@ export function parseQuantidadeInsumo(
     return { qtdBase: totalNum, tipo: 'volume', unidade: 'ml', aproxPeso: false };
   }
   return null;
+}
+
+export function defaultUnidadePorCategoria(
+  categoria: InsumoCategoriaId | string
+): QuantidadeUnidade {
+  if (categoria === 'essencia' || categoria === 'base') return 'ml';
+  return 'un';
+}
+
+export function extrairNumeroEUnidade(
+  quantidadeStr: string,
+  fallbackUnidade: QuantidadeUnidade = 'ml'
+): { numero: string; unidade: QuantidadeUnidade } {
+  const raw = String(quantidadeStr || '').trim();
+  if (!raw) {
+    return { numero: '', unidade: fallbackUnidade };
+  }
+
+  if (/^\d+(?:[.,]\d+)?$/.test(raw)) {
+    return {
+      numero: sanitizeDecimalInput(raw),
+      unidade: fallbackUnidade,
+    };
+  }
+
+  const parsed = parseQuantidadeInsumo(
+    raw,
+    fallbackUnidade === 'un' ? 'frasco' : 'essencia'
+  );
+  if (parsed && parsed.qtdBase > 0) {
+    const numStr = Number.isInteger(parsed.qtdBase)
+      ? String(parsed.qtdBase)
+      : String(Number(parsed.qtdBase.toFixed(4))).replace('.', ',');
+    return { numero: numStr, unidade: parsed.unidade };
+  }
+
+  const lower = normalizarTexto(raw);
+  let unidade: QuantidadeUnidade = fallbackUnidade;
+  if (/\d\s*(ml|mls|mililitros?|l|lt|lts|litros?)\b/.test(lower)) {
+    unidade = 'ml';
+  } else if (/\d\s*(g|gr|grs|grms|gramas?|kg|kgs|kilos?|quilos?)\b/.test(lower)) {
+    unidade = 'g';
+  } else if (/\d\s*(un|und|unid|unidades?|pcs?)\b/.test(lower)) {
+    unidade = 'un';
+  }
+
+  return {
+    numero: sanitizeDecimalInput(raw),
+    unidade,
+  };
+}
+
+export function combinarQuantidadeUnidade(
+  numeroStr: string,
+  unidade: QuantidadeUnidade,
+  stripTrailingSep: boolean = false
+): string {
+  let clean = sanitizeDecimalInput(numeroStr).trim();
+  if (stripTrailingSep) {
+    clean = clean.replace(/[.,]+$/, '');
+  }
+  if (!clean) return '';
+  return `${clean}${unidade}`;
 }
 
 export function normalizarItensCompra(compra: Partial<InsumoCompra> | null | undefined): InsumoCompraItem[] {

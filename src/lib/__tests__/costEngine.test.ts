@@ -5,10 +5,14 @@ import {
   calcularDataFinalMac,
   calcularDiasMac,
   calcularSimulacaoComFrascosCustom,
+  combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
   criarConfigCustosPadrao,
+  defaultUnidadePorCategoria,
   extrairFontesCompartilhaveis,
+  extrairNumeroEUnidade,
   formatTitleCase,
+  formatUnitCost,
   gerarCsvInsumos,
   gerarProximoNumeroLoteMac,
   listarEmbalagensExtrasInsumos,
@@ -516,5 +520,39 @@ describe('toTitleCaseLive & formatTitleCase', () => {
 
     expect(formatTitleCase('  hugo   boss  intense  ')).toBe('Hugo Boss Intense');
     expect(formatTitleCase('')).toBe('');
+  });
+});
+
+describe('quantity unit helpers (ml, g, un)', () => {
+  it('picks sensible default units by item category', () => {
+    expect(defaultUnidadePorCategoria('essencia')).toBe('ml');
+    expect(defaultUnidadePorCategoria('base')).toBe('ml');
+    expect(defaultUnidadePorCategoria('frasco')).toBe('un');
+    expect(defaultUnidadePorCategoria('embalagem')).toBe('un');
+    expect(defaultUnidadePorCategoria('equipamento')).toBe('un');
+    expect(defaultUnidadePorCategoria('outros')).toBe('un');
+  });
+
+  it('extracts numeric value and unit from legacy and current strings', () => {
+    expect(extrairNumeroEUnidade('100ml', 'ml')).toEqual({ numero: '100', unidade: 'ml' });
+    expect(extrairNumeroEUnidade('50g', 'ml')).toEqual({ numero: '50', unidade: 'g' });
+    expect(extrairNumeroEUnidade('20un', 'ml')).toEqual({ numero: '20', unidade: 'un' });
+    expect(extrairNumeroEUnidade('1L', 'ml')).toEqual({ numero: '1000', unidade: 'ml' });
+    expect(extrairNumeroEUnidade('1,5L', 'ml')).toEqual({ numero: '1500', unidade: 'ml' });
+    expect(extrairNumeroEUnidade('2kg', 'ml')).toEqual({ numero: '2000', unidade: 'g' });
+    expect(extrairNumeroEUnidade('2x 500ml', 'ml')).toEqual({ numero: '1000', unidade: 'ml' });
+    expect(extrairNumeroEUnidade('100', 'g')).toEqual({ numero: '100', unidade: 'g' });
+    expect(extrairNumeroEUnidade('', 'un')).toEqual({ numero: '', unidade: 'un' });
+  });
+
+  it('combines numeric string and unit cleanly and formats unit costs', () => {
+    expect(combinarQuantidadeUnidade('100', 'ml')).toBe('100ml');
+    expect(combinarQuantidadeUnidade('50,5', 'g')).toBe('50,5g');
+    expect(combinarQuantidadeUnidade('100,', 'ml', true)).toBe('100ml');
+    expect(combinarQuantidadeUnidade('', 'un')).toBe('');
+
+    expect(formatUnitCost(1.25, 'ml')).toBe('R$ 1,25/ml');
+    expect(formatUnitCost(1.25, 'g')).toBe('R$ 1,25/g');
+    expect(formatUnitCost(8, 'un')).toContain('/un');
   });
 });

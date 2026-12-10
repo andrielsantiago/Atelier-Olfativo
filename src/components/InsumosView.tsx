@@ -24,6 +24,7 @@ import {
   formatCurrency,
   formatMlCost,
   formatPtBrDateUTC,
+  formatUnitCost,
   garantirConfigCustos,
   gerarCsvInsumos,
   infoCategoriaInsumo,
@@ -610,11 +611,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                               </span>
                               {mostrarValores && unitCost > 0 && parsed && (
                                 <span className="text-[11px] text-[#999999] ml-2">
-                                  (
-                                  {parsed.tipo === 'unidade'
-                                    ? `${formatCurrency(unitCost)}/un`
-                                    : formatMlCost(unitCost)}
-                                  )
+                                  ({formatUnitCost(unitCost, parsed.unidade)})
                                 </span>
                               )}
                             </div>
@@ -851,7 +848,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           <option value="">Auto-detectar nas compras</option>
                           {itensLiquidos.map((it) => (
                             <option key={it.itemKey} value={it.itemKey}>
-                              {it.nome} ({formatMlCost(it.custoUnit)})
+                              {it.nome} ({formatUnitCost(it.custoUnit, it.unidade)})
                             </option>
                           ))}
                         </select>

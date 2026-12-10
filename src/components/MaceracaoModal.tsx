@@ -22,10 +22,13 @@ import {
   calcularCustoBaseMac,
   calcularCustoPerfumeCatalogo,
   calcularDataFinalMac,
+  combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
+  extrairNumeroEUnidade,
   formatCurrency,
   formatMlCost,
   formatTitleCase,
+  formatUnitCost,
   formatVolumeMl,
   gerarProximoNumeroLoteMac,
   limparNomeEssenciaSelect,
@@ -146,11 +149,17 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
   const [essenciaNome, setEssenciaNome] = useState('');
   const [essenciaValorTotal, setEssenciaValorTotal] = useState(0);
   const [essenciaQtdTotalInput, setEssenciaQtdTotalInput] = useState('');
+  const [essenciaQtdUnidade, setEssenciaQtdUnidade] = useState<'ml' | 'g'>('ml');
   const [casaEssencia, setCasaEssencia] = useState('');
 
   const [concentracao, setConcentracao] = useState('');
   const [modoCalculoLote, setModoCalculoLote] = useState<'essencia' | 'lote'>('essencia');
-  const [volumeLote, setVolumeLote] = useState('100');
+  const [volumeLoteNum, setVolumeLoteNum] = useState('100');
+  const [volumeLoteUnidade, setVolumeLoteUnidade] = useState<'ml' | 'g'>('ml');
+  const volumeLote = useMemo(
+    () => combinarQuantidadeUnidade(volumeLoteNum, volumeLoteUnidade, true),
+    [volumeLoteNum, volumeLoteUnidade]
+  );
 
   const [baseId, setBaseId] = useState('clean-nickson');
   const [baseExpanded, setBaseExpanded] = useState(false);
@@ -282,7 +291,21 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           : 'manual';
       setEssenciaModoCusto(modo);
       setEssenciaInsumoKey(insumoAindaExiste ? editingRecord.essenciaInsumoKey : '');
-      setEssenciaNome(editingRecord.essenciaNome || '');
+      const editDefaultUnit: 'ml' | 'g' =
+        editingRecord.manipulado === 'peso' ? 'g' : 'ml';
+      const insumoObj = insumoAindaExiste
+        ? essenciasDisponiveis.find((x) => x.itemKey === editingRecord.essenciaInsumoKey)
+        : undefined;
+      const insumoUnitParsed = insumoObj
+        ? extrairNumeroEUnidade(insumoObj.quantidade, editDefaultUnit)
+        : null;
+      const essUnitEdit: 'ml' | 'g' =
+        insumoUnitParsed?.unidade === 'g'
+          ? 'g'
+          : insumoUnitParsed?.unidade === 'ml'
+            ? 'ml'
+            : editDefaultUnit;
+      setEssenciaQtdUnidade(essUnitEdit);
       if (modo === 'manual' && editingRecord.essenciaCustoMl > 0) {
         setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((editingRecord.essenciaCustoMl * 100).toFixed(2)));
@@ -293,10 +316,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setCasaEssencia(editingRecord.casaEssencia || '');
       setConcentracao(editingRecord.concentracao || '');
       setModoCalculoLote(editingRecord.modoCalculoLote || 'essencia');
-      setVolumeLote(
+      const rawEditVol =
         editingRecord.volumeLote ||
-          (editingRecord.essenciaLoteMl > 0 ? String(editingRecord.essenciaLoteMl) : '100')
-      );
+        (editingRecord.essenciaLoteMl > 0 ? String(editingRecord.essenciaLoteMl) : '100');
+      const parsedEditVol = extrairNumeroEUnidade(rawEditVol, editDefaultUnit);
+      setVolumeLoteNum(parsedEditVol.numero || '100');
+      setVolumeLoteUnidade(parsedEditVol.unidade === 'g' ? 'g' : 'ml');
       setBaseId(editingRecord.baseId || 'clean-nickson');
       setIngredientesDraft(
         editingRecord.ingredientesCustom && editingRecord.ingredientesCustom.length > 0
@@ -351,7 +376,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
           : 'manual';
       setEssenciaModoCusto(modo);
       setEssenciaInsumoKey(duplicateSource.essenciaInsumoKey || '');
-      setEssenciaNome(duplicateSource.essenciaNome || '');
+      const dupDefaultUnit: 'ml' | 'g' =
+        duplicateSource.manipulado === 'peso' ? 'g' : 'ml';
+      setEssenciaQtdUnidade(dupDefaultUnit);
       if (modo === 'manual' && duplicateSource.essenciaCustoMl > 0) {
         setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((duplicateSource.essenciaCustoMl * 100).toFixed(2)));
@@ -362,7 +389,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setCasaEssencia(duplicateSource.casaEssencia || '');
       setConcentracao(duplicateSource.concentracao || '');
       setModoCalculoLote(duplicateSource.modoCalculoLote || 'essencia');
-      setVolumeLote(duplicateSource.volumeLote || '100');
+      const parsedDupVol = extrairNumeroEUnidade(
+        duplicateSource.volumeLote || '100',
+        dupDefaultUnit
+      );
+      setVolumeLoteNum(parsedDupVol.numero || '100');
+      setVolumeLoteUnidade(parsedDupVol.unidade === 'g' ? 'g' : 'ml');
       setBaseId(duplicateSource.baseId || 'clean-nickson');
       setIngredientesDraft(
         duplicateSource.ingredientesCustom?.length
@@ -410,7 +442,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       const modo = simulatorSeed.essenciaModoCusto || 'manual';
       setEssenciaModoCusto(modo);
       setEssenciaInsumoKey(simulatorSeed.essenciaInsumoKey || '');
-      setEssenciaNome(simulatorSeed.essenciaNome || '');
+      const parsedSimVol = extrairNumeroEUnidade(simulatorSeed.volumeLote || '100', 'ml');
+      const simUnit: 'ml' | 'g' = parsedSimVol.unidade === 'g' ? 'g' : 'ml';
+      setEssenciaQtdUnidade(simUnit);
       if (modo === 'manual' && (simulatorSeed.essenciaCustoMl || 0) > 0) {
         setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(
@@ -423,7 +457,8 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
       setCasaEssencia('');
       setConcentracao(simulatorSeed.concentracao || '');
       setModoCalculoLote('essencia');
-      setVolumeLote(simulatorSeed.volumeLote || '100');
+      setVolumeLoteNum(parsedSimVol.numero || '100');
+      setVolumeLoteUnidade(simUnit);
       setBaseId(simulatorSeed.baseId || 'clean-nickson');
       setIngredientesDraft(DEFAULT_CUSTOM_INGREDIENTS);
       setTamanhosCatalogo(
@@ -469,10 +504,12 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     setEssenciaNome('');
     setEssenciaValorTotal(0);
     setEssenciaQtdTotalInput('');
+    setEssenciaQtdUnidade('ml');
     setCasaEssencia('');
     setConcentracao('');
     setModoCalculoLote('essencia');
-    setVolumeLote('100');
+    setVolumeLoteNum('100');
+    setVolumeLoteUnidade('ml');
     setBaseId('clean-nickson');
     setIngredientesDraft(DEFAULT_CUSTOM_INGREDIENTS);
     const defaultTams: TamanhoML[] = [];
@@ -621,7 +658,14 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     if (found) {
       const cleaned = limparNomeEssenciaSelect(found.nome);
       setEssenciaNome(cleaned);
-      if (found.custoUnit > 0) {
+      const parsedFound = extrairNumeroEUnidade(found.quantidade, 'ml');
+      const unitFound: 'ml' | 'g' = parsedFound.unidade === 'g' ? 'g' : 'ml';
+      setEssenciaQtdUnidade(unitFound);
+      const parsedFoundNum = parseDecimalInput(parsedFound.numero);
+      if (parsedFoundNum > 0 && found.custoEfetivo > 0) {
+        setEssenciaQtdTotalInput(parsedFound.numero);
+        setEssenciaValorTotal(Number(found.custoEfetivo.toFixed(2)));
+      } else if (found.custoUnit > 0) {
         setEssenciaQtdTotalInput('100');
         setEssenciaValorTotal(Number((found.custoUnit * 100).toFixed(2)));
       }
@@ -1043,6 +1087,9 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       type="button"
                       onClick={() => {
                         setManipulado(m.id);
+                        const nextUnit: 'ml' | 'g' = m.id === 'peso' ? 'g' : 'ml';
+                        setEssenciaQtdUnidade(nextUnit);
+                        setVolumeLoteUnidade(nextUnit);
                         clearFieldError('manipulado');
                       }}
                       className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold text-center leading-tight cursor-pointer transition-all duration-150 ${
@@ -1122,13 +1169,18 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                       }`}
                     >
                       <option value="">Selecione uma essência...</option>
-                      {essenciasDisponiveis.map((es) => (
-                        <option key={es.itemKey} value={es.itemKey}>
-                          {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
-                          {es.temMedida ? formatMlCost(es.custoUnit) : formatCurrency(es.custoEfetivo)}
-                          )
-                        </option>
-                      ))}
+                      {essenciasDisponiveis.map((es) => {
+                        const esUnit = extrairNumeroEUnidade(es.quantidade, 'ml').unidade;
+                        return (
+                          <option key={es.itemKey} value={es.itemKey}>
+                            {es.nome} ({es.quantidade || 'sem qtd'} ·{' '}
+                            {es.temMedida
+                              ? formatUnitCost(es.custoUnit, esUnit)
+                              : formatCurrency(es.custoEfetivo)}
+                            )
+                          </option>
+                        );
+                      })}
                     </select>
                     {fieldErrors.essenciaInsumoKey && (
                       <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
@@ -1167,7 +1219,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 {previewCusto.essenciaMl > 0 && (
                   <div className="px-3.5 py-2.5 rounded-lg border border-[#25D366]/35 bg-[#111111] flex items-center justify-between gap-2">
                     <span className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
-                      Custo Essência (R$/ml)
+                      Custo Essência (R$/{essenciaQtdUnidade})
                     </span>
                     <span className="font-mono text-sm font-extrabold text-[#25D366] tabular-nums">
                       {previewCusto.essenciaMl.toFixed(4).replace('.', ',')}
@@ -1259,23 +1311,36 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   </div>
                   <div className="sm:col-span-4" data-field-key="essenciaQtdTotal">
                     <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
-                      Qtd total (ml ou g) *
+                      Qtd total *
                     </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={essenciaQtdTotalInput}
-                      onChange={(e) => {
-                        setEssenciaQtdTotalInput(sanitizeDecimalInput(e.target.value));
-                        clearFieldError('essenciaQtdTotal');
-                      }}
-                      placeholder="Ex.: 100"
-                      className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227] ${
-                        fieldErrors.essenciaQtdTotal
-                          ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
-                          : 'border-[#3a3a3a]'
-                      }`}
-                    />
+                    <div className="flex items-stretch gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={essenciaQtdTotalInput}
+                        onChange={(e) => {
+                          setEssenciaQtdTotalInput(sanitizeDecimalInput(e.target.value));
+                          clearFieldError('essenciaQtdTotal');
+                        }}
+                        placeholder="Ex.: 100"
+                        className={`flex-1 min-w-0 px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227] ${
+                          fieldErrors.essenciaQtdTotal
+                            ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                            : 'border-[#3a3a3a]'
+                        }`}
+                      />
+                      <select
+                        value={essenciaQtdUnidade}
+                        onChange={(e) =>
+                          setEssenciaQtdUnidade(e.target.value === 'g' ? 'g' : 'ml')
+                        }
+                        aria-label="Unidade da essência comprada"
+                        className="w-[68px] shrink-0 px-2 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs font-semibold text-[#f5d97a] focus:outline-none focus:border-[#c9a227] cursor-pointer"
+                      >
+                        <option value="ml">ml</option>
+                        <option value="g">g</option>
+                      </select>
+                    </div>
                     {fieldErrors.essenciaQtdTotal && (
                       <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
                         {fieldErrors.essenciaQtdTotal}
@@ -1284,7 +1349,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   </div>
                   <div className="sm:col-span-4 p-2.5 rounded-lg border border-[#25D366]/35 bg-[#111111] flex flex-col justify-center sm:mt-5">
                     <span className="text-[10px] uppercase tracking-wider text-[#888888] font-semibold">
-                      Custo Essência (R$/ml)
+                      Custo Essência (R$/{essenciaQtdUnidade})
                     </span>
                     <span className="font-mono text-sm font-bold text-[#25D366] tabular-nums">
                       {essenciaCustoMlCalculado > 0
@@ -1415,7 +1480,7 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 )}
               </div>
 
-              <div className="sm:col-span-4">
+              <div className="sm:col-span-3">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   Calcular lote por *
                 </label>
@@ -1431,26 +1496,41 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                 </select>
               </div>
 
-              <div className="sm:col-span-3" data-field-key="volumeLote">
+              <div className="sm:col-span-4" data-field-key="volumeLote">
                 <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                   {modoCalculoLote === 'essencia'
-                    ? 'Essência (ml ou g) *'
-                    : 'Total do Lote (ml) *'}
+                    ? 'Qtd. de Essência *'
+                    : 'Total do Lote *'}
                 </label>
-                <input
-                  type="text"
-                  value={volumeLote}
-                  onChange={(e) => {
-                    setVolumeLote(e.target.value);
-                    clearFieldError('volumeLote');
-                  }}
-                  placeholder="100"
-                  className={`w-full px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] focus:outline-none focus:border-[#c9a227] ${
-                    fieldErrors.volumeLote
-                      ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
-                      : 'border-[#3a3a3a]'
-                  }`}
-                />
+                <div className="flex items-stretch gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={volumeLoteNum}
+                    onChange={(e) => {
+                      setVolumeLoteNum(sanitizeDecimalInput(e.target.value));
+                      clearFieldError('volumeLote');
+                    }}
+                    placeholder="100"
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-lg border bg-[#111111] font-mono text-sm text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227] ${
+                      fieldErrors.volumeLote
+                        ? 'border-[#c94a4a] ring-1 ring-[#c94a4a]/40'
+                        : 'border-[#3a3a3a]'
+                    }`}
+                  />
+                  <select
+                    value={volumeLoteUnidade}
+                    onChange={(e) => {
+                      setVolumeLoteUnidade(e.target.value === 'g' ? 'g' : 'ml');
+                      clearFieldError('volumeLote');
+                    }}
+                    aria-label="Unidade do lote"
+                    className="w-[70px] shrink-0 px-2 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs font-semibold text-[#f5d97a] focus:outline-none focus:border-[#c9a227] cursor-pointer"
+                  >
+                    <option value="ml">ml</option>
+                    <option value="g">g</option>
+                  </select>
+                </div>
                 {fieldErrors.volumeLote && (
                   <p className="mt-1 text-[11px] text-[#ff6b6b] font-semibold">
                     {fieldErrors.volumeLote}

@@ -5,11 +5,16 @@ import {
   CARTAO_BANCOS,
   CATEGORIAS_INSUMO_ITEM,
   NOMES_INSUMO_SUGERIDOS,
+  QuantidadeUnidade,
+  combinarQuantidadeUnidade,
+  defaultUnidadePorCategoria,
+  extrairNumeroEUnidade,
   formatCurrency,
-  formatMlCost,
   formatTitleCase,
+  formatUnitCost,
   normalizarItensCompra,
   parseQuantidadeInsumo,
+  sanitizeDecimalInput,
 } from '../lib/costEngine';
 import { onTitleCaseChange } from '../lib/titleCaseInput';
 import { notifyAppToast } from '../lib/toastBus';
@@ -32,12 +37,19 @@ interface InsumoCompraModalProps {
   onSaved: () => void;
 }
 
-function emptyItem(): InsumoCompraItem {
+interface ItemDraft extends InsumoCompraItem {
+  qtdNum: string;
+  qtdUnidade: QuantidadeUnidade;
+}
+
+function emptyItem(): ItemDraft {
   return {
     nome: '',
     categoria: 'essencia',
     quantidade: '',
     valor: 0,
+    qtdNum: '',
+    qtdUnidade: 'ml',
   };
 }
 
@@ -57,7 +69,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
   const [canalCompra, setCanalCompra] = useState<'' | 'site' | 'whatsapp' | 'ambos'>('');
   const [link, setLink] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [itens, setItens] = useState<InsumoCompraItem[]>([emptyItem()]);
+  const [itens, setItens] = useState<ItemDraft[]>([emptyItem()]);
   const [frete, setFrete] = useState(0);
   const [desconto, setDesconto] = useState(0);
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('pix');
@@ -102,7 +114,18 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
       );
       setLink(src.link || '');
       setWhatsapp(src.whatsapp || '');
-      setItens(normalizarItensCompra(src).map((it) => ({ ...it })));
+      setItens(
+        normalizarItensCompra(src).map((it) => {
+          const fallback = defaultUnidadePorCategoria(it.categoria);
+          const { numero, unidade } = extrairNumeroEUnidade(it.quantidade, fallback);
+          return {
+            ...it,
+            qtdNum: numero,
+            qtdUnidade: unidade,
+            quantidade: combinarQuantidadeUnidade(numero, unidade, true) || it.quantidade,
+          };
+        })
+      );
       setFrete(Number(src.frete || 0));
       setDesconto(Number(src.desconto || 0));
       setFormaPagamento(src.formaPagamento === 'cartao' ? 'cartao' : 'pix');
@@ -141,10 +164,7 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
 
   if (!open) return null;
 
-  const handleUpdateItem = (
-    idx: number,
-    patch: Partial<InsumoCompraItem>
-  ) => {
+  const handleUpdateItem = (idx: number, patch: Partial<ItemDraft>) => {
     setItens((prev) =>
       prev.map((row, i) => (i === idx ? { ...row, ...patch } : row))
     );
@@ -160,10 +180,11 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
       return;
     }
 
-    const normalizedItens = validItens.map((it) => ({
-      ...it,
+    const normalizedItens: InsumoCompraItem[] = validItens.map((it) => ({
       nome: formatTitleCase(it.nome),
-      quantidade: formatTitleCase(it.quantidade),
+      categoria: it.categoria,
+      quantidade: combinarQuantidadeUnidade(it.qtdNum, it.qtdUnidade, true),
+      valor: Number(it.valor || 0),
     }));
     const cleanFornecedor = formatTitleCase(fornecedor) || 'Fornecedor Não Informado';
     const cleanObs = formatTitleCase(obs);
@@ -380,10 +401,27 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                 return (
                   <div
                     key={idx}
-                    className="p-3.5 rounded-xl border border-[#333333] bg-[#151515] space-y-2"
+                    className="p-3.5 rounded-xl border border-[#333333] bg-[#151515] space-y-2.5"
                   >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#888888] font-semibold">
+                        Item #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setItens((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        disabled={itens.length <= 1}
+                        className="p-1.5 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded-lg disabled:opacity-30 cursor-pointer"
+                        aria-label={`Remover item ${idx + 1}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                      <div className="sm:col-span-4">
+                      <div className="sm:col-span-7">
                         <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Nome do Item *
                         </label>
@@ -401,17 +439,24 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                           className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-5">
                         <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Categoria
                         </label>
                         <select
                           value={it.categoria}
-                          onChange={(e) =>
-                            handleUpdateItem(idx, {
-                              categoria: e.target.value as InsumoCategoriaId,
-                            })
-                          }
+                          onChange={(e) => {
+                            const newCat = e.target.value as InsumoCategoriaId;
+                            if (!it.qtdNum.trim()) {
+                              const defUnit = defaultUnidadePorCategoria(newCat);
+                              handleUpdateItem(idx, {
+                                categoria: newCat,
+                                qtdUnidade: defUnit,
+                              });
+                            } else {
+                              handleUpdateItem(idx, { categoria: newCat });
+                            }
+                          }}
                           className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
                         >
                           {CATEGORIAS_INSUMO_ITEM.map((c) => (
@@ -421,23 +466,53 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                           ))}
                         </select>
                       </div>
-                      <div className="sm:col-span-2">
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-6">
                         <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
-                          Quantidade
+                          Quantidade & Unidade
                         </label>
-                        <input
-                          type="text"
-                          value={it.quantidade}
-                          onChange={(e) =>
-                            onTitleCaseChange(e, (formatted) =>
-                              handleUpdateItem(idx, { quantidade: formatted })
-                            )
-                          }
-                          placeholder="100ml, 50un..."
-                          className="w-full px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
-                        />
+                        <div className="flex items-stretch gap-1.5">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={it.qtdNum}
+                            onChange={(e) => {
+                              const clean = sanitizeDecimalInput(e.target.value);
+                              handleUpdateItem(idx, {
+                                qtdNum: clean,
+                                quantidade: combinarQuantidadeUnidade(
+                                  clean,
+                                  it.qtdUnidade
+                                ),
+                              });
+                            }}
+                            placeholder={it.qtdUnidade === 'un' ? 'Ex.: 50' : 'Ex.: 100'}
+                            className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227] tabular-nums"
+                          />
+                          <select
+                            value={it.qtdUnidade}
+                            onChange={(e) => {
+                              const newUnit = e.target.value as QuantidadeUnidade;
+                              handleUpdateItem(idx, {
+                                qtdUnidade: newUnit,
+                                quantidade: combinarQuantidadeUnidade(
+                                  it.qtdNum,
+                                  newUnit
+                                ),
+                              });
+                            }}
+                            aria-label="Unidade de quantidade"
+                            className="w-[74px] shrink-0 px-2 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] font-mono text-xs font-semibold text-[#f5d97a] focus:outline-none focus:border-[#c9a227] cursor-pointer"
+                          >
+                            <option value="ml">ml</option>
+                            <option value="g">g</option>
+                            <option value="un">un</option>
+                          </select>
+                        </div>
                       </div>
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-6">
                         <label className="block text-[11px] text-[#aaaaaa] font-semibold mb-1">
                           Valor (R$)
                         </label>
@@ -447,26 +522,12 @@ export const InsumoCompraModal: React.FC<InsumoCompraModalProps> = ({
                           onChange={(v) => handleUpdateItem(idx, { valor: v })}
                         />
                       </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setItens((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          disabled={itens.length <= 1}
-                          className="p-2 text-[#ff6b6b] hover:bg-[#c94a4a]/15 rounded-lg disabled:opacity-30 cursor-pointer"
-                          aria-label="Remover item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </div>
+
                     {custoUnit > 0 && parsed && (
                       <p className="text-[11px] font-mono text-[#25D366] tabular-nums">
                         Custo unitário bruto:{' '}
-                        {parsed.tipo === 'unidade'
-                          ? `${formatCurrency(custoUnit)}/un`
-                          : formatMlCost(custoUnit)}
+                        {formatUnitCost(custoUnit, parsed.unidade)}
                       </p>
                     )}
                   </div>
