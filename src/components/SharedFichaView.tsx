@@ -66,7 +66,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
       <div className="min-h-screen bg-[#0d0d0d] text-[#f5d97a] flex items-center justify-center p-6">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 rounded-full border-[3px] border-[#d4af37]/30 border-t-[#c9a227] animate-spin mx-auto" />
-          <p className="font-serif text-2xl font-bold">Bancada Olfativa</p>
+          <p className="font-serif text-2xl font-bold">MaceraPro</p>
           <p className="text-xs text-[#888888]">Carregando ficha compartilhada...</p>
         </div>
       </div>
@@ -96,7 +96,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Acessar a Bancada Olfativa
+            Acessar o MaceraPro
           </button>
         </div>
       </div>
@@ -112,7 +112,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
         ? 'Masculino'
         : 'Compartilhado';
 
-  const autorDisplay = ficha.autorNome || 'Perfumista da Bancada';
+  const autorDisplay = ficha.autorNome || 'Perfumista do MaceraPro';
   const directEssenceUrl =
     ficha.tipoOnde === 'site' ? safeExternalUrl(ficha.linkSite) : '';
   const directEssenceWa =
@@ -150,7 +150,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
           <div className="flex items-center gap-2.5">
             <FlaskConical className="w-5 h-5 text-[#c9a227]" />
             <span className="font-serif text-xl font-bold text-[#f5d97a]">
-              Bancada Olfativa
+              MaceraPro
             </span>
           </div>
           <button
@@ -159,7 +159,7 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
             className="px-4 py-2 rounded-xl border border-[#c9a227]/60 bg-[#c9a227]/12 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Ir para minha Bancada
+            Ir para o MaceraPro
           </button>
         </div>
       </header>
@@ -506,20 +506,35 @@ export const SharedFichaView: React.FC<SharedFichaViewProps> = ({
                 Diário de Maceração ({ficha.diario.length})
               </p>
               <div className="space-y-2">
-                {ficha.diario.map((entry, idx) => (
-                  <div
-                    key={`${entry.data}_${idx}`}
-                    className="p-3 rounded-lg border border-[#2a2a2a] bg-[#0b0b0b] space-y-0.5"
-                  >
-                    <p className="text-xs font-bold text-[#f5d97a]">
-                      {entry.titulo}{' '}
-                      <span className="font-mono font-normal text-[#888888] ml-1">
-                        {formatPtBrDateUTC(entry.data)}
-                      </span>
-                    </p>
-                    <p className="text-xs text-[#cccccc]">{entry.texto}</p>
-                  </div>
-                ))}
+                {ficha.diario.map((entry, idx) => {
+                  const metaLine = [
+                    typeof entry.marcoDias === 'number' ? `Marco ${entry.marcoDias}d` : '',
+                    entry.estagio || '',
+                    entry.aspecto || '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <div
+                      key={`${entry.data}_${idx}`}
+                      className="p-3 rounded-lg border border-[#2a2a2a] bg-[#0b0b0b] space-y-1"
+                    >
+                      <p className="text-xs font-bold text-[#f5d97a]">
+                        {entry.titulo}{' '}
+                        <span className="font-mono font-normal text-[#888888] ml-1">
+                          {formatPtBrDateUTC(entry.data)}
+                        </span>
+                      </p>
+                      {metaLine && (
+                        <p className="text-[11px] font-mono text-[#c9a227]">
+                          {metaLine}
+                        </p>
+                      )}
+                      <p className="text-xs text-[#cccccc]">{entry.texto}</p>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

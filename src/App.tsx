@@ -24,6 +24,7 @@ import { AdminPanelView } from './components/AdminPanelView';
 import { AuthView } from './components/AuthView';
 import { BannedView } from './components/BannedView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { EtiquetaLoteModal } from './components/EtiquetaLoteModal';
 import { InsumoCompraModal } from './components/InsumoCompraModal';
 import { InsumosView } from './components/InsumosView';
 import { MaceracaoFichaModal } from './components/MaceracaoFichaModal';
@@ -33,6 +34,7 @@ import { SharedFichaView } from './components/SharedFichaView';
 import { SimuladorCustosView } from './components/SimuladorCustosView';
 import {
   calcularDiasMac,
+  calcularEstoqueInsumos,
   calcularTotaisCompra,
   criarConfigCustosPadrao,
   formatCurrency,
@@ -116,7 +118,7 @@ function AppShell() {
   const [user, setUser] = useState<AppUserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [tab, setTab] = useState<AppTab | null>(null);
-  const [insumosSubTab, setInsumosSubTab] = useState<'compras' | 'custos'>('compras');
+  const [insumosSubTab, setInsumosSubTab] = useState<'compras' | 'estoque' | 'custos'>('compras');
   const activeSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [compras, setCompras] = useState<InsumoCompra[]>([]);
@@ -133,6 +135,7 @@ function AppShell() {
   const [duplicateMac, setDuplicateMac] = useState<MaceracaoRecord | null>(null);
   const [simulatorSeed, setSimulatorSeed] = useState<SimulatorSeedPayload | null>(null);
   const [fichaMacId, setFichaMacId] = useState<string | null>(null);
+  const [etiquetaMacId, setEtiquetaMacId] = useState<string | null>(null);
 
   const [compraModalOpen, setCompraModalOpen] = useState(false);
   const [editingCompra, setEditingCompra] = useState<InsumoCompra | null>(null);
@@ -165,6 +168,7 @@ function AppShell() {
     setDuplicateMac(null);
     setSimulatorSeed(null);
     setFichaMacId(null);
+    setEtiquetaMacId(null);
     setCompraModalOpen(false);
     setEditingCompra(null);
     setRepeatCompra(null);
@@ -296,6 +300,16 @@ function AppShell() {
     [fichaMacId, maceracoes]
   );
 
+  const etiquetaRecord = useMemo(
+    () => (etiquetaMacId ? maceracoes.find((m) => m.id === etiquetaMacId) || null : null),
+    [etiquetaMacId, maceracoes]
+  );
+
+  const stockSummary = useMemo(
+    () => calcularEstoqueInsumos(compras, maceracoes, costConfig),
+    [compras, maceracoes, costConfig]
+  );
+
   const macStats = useMemo(() => {
     const ativos = maceracoes.filter((m) => !m.arquivadoHistorico);
     const prontos = ativos.filter(
@@ -317,7 +331,7 @@ function AppShell() {
 
   const selectSection = (
     nextTab: AppTab | null,
-    options?: { insumosSub?: 'compras' | 'custos'; scrollOnMobile?: boolean }
+    options?: { insumosSub?: 'compras' | 'estoque' | 'custos'; scrollOnMobile?: boolean }
   ) => {
     setTab(nextTab);
     if (options?.insumosSub) {
@@ -458,7 +472,7 @@ function AppShell() {
       <div className="min-h-screen bg-[#0d0d0d] text-[#f5d97a] flex items-center justify-center p-6">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 rounded-full border-[3px] border-[#d4af37]/30 border-t-[#c9a227] animate-spin mx-auto" />
-          <p className="font-serif text-2xl font-bold">Bancada Olfativa</p>
+          <p className="font-serif text-2xl font-bold">MaceraPro</p>
           <p className="text-xs text-[#888888]">Verificando sessão...</p>
         </div>
       </div>
@@ -530,7 +544,7 @@ function AppShell() {
               onClick={() => selectSection(null, { scrollOnMobile: false })}
               className="font-serif text-lg sm:text-2xl font-bold tracking-[-0.02em] text-[#f5d97a] whitespace-nowrap shrink-0 cursor-pointer block"
             >
-              Bancada Olfativa
+              MaceraPro
             </button>
             {user.email && (
               <span className="md:hidden block truncate max-w-[165px] text-[10px] text-[#999999] -mt-0.5">
@@ -619,7 +633,7 @@ function AppShell() {
         )}
 
         {/* Panel Dashboard: 3-Column KPI Strip + Grid Tiles + Wide Feature Cards */}
-        <section aria-label="Painel da Bancada Olfativa" className="space-y-3 no-print">
+        <section aria-label="Painel do MaceraPro" className="space-y-3 no-print">
           {/* Row 1: 3-Column KPI Summary Cards */}
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <button
@@ -877,6 +891,50 @@ function AppShell() {
             </button>
           </div>
 
+          {stockSummary.alertCount > 0 && (
+            <button
+              type="button"
+              onClick={() => selectSection('insumos', { insumosSub: 'estoque' })}
+              className={`w-full rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-left transition-all duration-150 cursor-pointer ${
+                stockSummary.esgotadoCount > 0
+                  ? 'border-[#c94a4a]/65 bg-[#c94a4a]/10 hover:bg-[#c94a4a]/15'
+                  : 'border-[#ff9800]/65 bg-[#ff9800]/10 hover:bg-[#ff9800]/15'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                    stockSummary.esgotadoCount > 0
+                      ? 'border-[#c94a4a]/60 bg-[#c94a4a]/15 text-[#ff8585]'
+                      : 'border-[#ff9800]/60 bg-[#ff9800]/15 text-[#ffb74d]'
+                  }`}
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-white">
+                    Alerta de Reposição de Estoque
+                  </span>
+                  <span className="block text-[11px] text-[#dddddd] mt-0.5 tabular-nums">
+                    {[
+                      stockSummary.esgotadoCount > 0
+                        ? `${stockSummary.esgotadoCount} esgotado${stockSummary.esgotadoCount > 1 ? 's' : ''}`
+                        : '',
+                      stockSummary.baixoCount > 0
+                        ? `${stockSummary.baixoCount} baixo${stockSummary.baixoCount > 1 ? 's' : ''}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              </div>
+              <span className="shrink-0 px-3 py-1.5 rounded-lg border border-[#c9a227]/55 bg-[#151515] text-[11px] font-bold text-[#f5d97a] whitespace-nowrap">
+                Ver Estoque
+              </span>
+            </button>
+          )}
+
           {canAccessAdmin && (
             <button
               type="button"
@@ -926,6 +984,7 @@ function AppShell() {
                 onEditMaceracao={openEditMaceracao}
                 onDuplicateMaceracao={openDuplicateMaceracao}
                 onOpenFicha={(rec) => setFichaMacId(rec.id)}
+                onOpenEtiqueta={(rec) => setEtiquetaMacId(rec.id)}
               />
             )}
 
@@ -937,8 +996,6 @@ function AppShell() {
                 maceracoes={maceracoes}
                 loading={loadingData}
                 activeSubTab={insumosSubTab}
-                mostrarValores={mostrarValorGasto}
-                onToggleMostrarValores={() => setMostrarValorGasto((v) => !v)}
                 onChangeSubTab={setInsumosSubTab}
                 onNewCompra={openNewCompra}
                 onEditCompra={openEditCompra}
@@ -948,6 +1005,7 @@ function AppShell() {
 
             {tab === 'simulador' && (
               <SimuladorCustosView
+                uid={user.uid}
                 compras={compras}
                 costConfig={costConfig}
                 onGoToCustos={() => {
@@ -966,7 +1024,7 @@ function AppShell() {
       </main>
 
       <footer className="border-t border-[#d4af37]/20 py-5 px-4 text-center text-xs text-[#777777] no-print space-y-2">
-        <p>Bancada Olfativa — Maceração, Insumos &amp; Simulador de Custos</p>
+        <p>MaceraPro — Maceração, Insumos &amp; Simulador de Custos</p>
         <div>
           <button
             type="button"
@@ -1007,6 +1065,7 @@ function AppShell() {
         onClose={() => setFichaMacId(null)}
         onEdit={openEditMaceracao}
         onDuplicate={openDuplicateMaceracao}
+        onOpenEtiqueta={(rec) => setEtiquetaMacId(rec.id)}
         onPreviewShared={(token) => {
           if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
@@ -1016,6 +1075,11 @@ function AppShell() {
           setFichaMacId(null);
           setSharedFichaToken(token);
         }}
+      />
+
+      <EtiquetaLoteModal
+        record={etiquetaRecord}
+        onClose={() => setEtiquetaMacId(null)}
       />
 
       <InsumoCompraModal
@@ -1045,7 +1109,7 @@ function AppShell() {
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-[#c9a227] font-semibold">
-                  Primeiro Acesso · Bancada Olfativa
+                  Primeiro Acesso · MaceraPro
                 </p>
                 <h2
                   id="welcome-insumos-title"
@@ -1057,7 +1121,7 @@ function AppShell() {
             </div>
 
             <p className="text-xs sm:text-sm text-[#dddddd] leading-relaxed">
-              Para que a sua Bancada Olfativa funcione com{' '}
+              Para que o seu MaceraPro funcione com{' '}
               <strong className="text-[#f5d97a]">100% de eficácia</strong>, é
               necessário cadastrar todos os seus insumos logo no início
               (essências, álcool/bases, aditivos, frascos e embalagens).
@@ -1163,7 +1227,7 @@ function AppShell() {
                     </h3>
                     <p className="text-xs text-[#dddddd] leading-relaxed">
                       {confirmDeleteStep
-                        ? 'Todos os seus registros (compras, insumos, configurações, macerações, diários e fichas compartilhadas) serão apagados permanentemente. Você poderá retornar à Bancada Olfativa quando quiser, porém terá que cadastrar tudo de novo.'
+                        ? 'Todos os seus registros (compras, insumos, configurações, macerações, diários e fichas compartilhadas) serão apagados permanentemente. Você poderá retornar ao MaceraPro quando quiser, porém terá que cadastrar tudo de novo.'
                         : 'Se não quiser mais fazer parte da comunidade, você pode excluir sua conta e apagar seus dados. Você poderá retornar quando quiser, porém terá que cadastrar tudo de novo.'}
                     </p>
                   </div>

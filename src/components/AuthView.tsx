@@ -40,10 +40,10 @@ export const AuthView: React.FC = () => {
       <div className="lg:w-1/2 bg-[#141414] border-b lg:border-b-0 lg:border-r border-[#d4af37]/25 relative flex flex-col justify-between p-8 lg:p-14">
         <div>
           <p className="text-xs tracking-[0.18em] uppercase text-[#c9a227] font-semibold">
-            Bancada Olfativa
+            MaceraPro
           </p>
           <h1 className="font-serif text-4xl lg:text-5xl font-bold text-[#f5d97a] mt-4 leading-[1.12] max-w-lg">
-            Gestão de Perfumaria Artesanal
+            Controle de Maceração
           </h1>
           <p className="text-sm lg:text-base text-[#bbbbbb] mt-4 max-w-md leading-relaxed">
             Painel de precisão para perfumistas independentes: acompanhe lotes
@@ -64,8 +64,8 @@ export const AuthView: React.FC = () => {
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1a1a1a] to-[#0d0d0d] p-8 text-center">
               <div>
-                <p className="font-serif text-2xl text-[#f5d97a]">Bancada Olfativa</p>
-                <p className="text-xs text-[#888888] mt-1">Alta Perfumaria Artesanal</p>
+                <p className="font-serif text-2xl text-[#f5d97a]">MaceraPro</p>
+                <p className="text-xs text-[#888888] mt-1">Controle de Maceração &amp; Custos</p>
               </div>
             </div>
           )}
@@ -88,7 +88,7 @@ export const AuthView: React.FC = () => {
               Acesso Seguro
             </p>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#f5d97a] mt-2">
-              Acesse sua bancada
+              Acesse seu painel
             </h2>
             <p className="text-sm text-[#aaaaaa] mt-2 leading-relaxed">
               Entre com sua conta Google para manter suas macerações, compras de

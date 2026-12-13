@@ -23,7 +23,7 @@ export const BannedView: React.FC<BannedViewProps> = ({
 
         <div className="space-y-2">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[#ff6b6b] font-bold">
-            Bancada Olfativa
+            MaceraPro
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#f5d97a]">
             Acesso Suspenso

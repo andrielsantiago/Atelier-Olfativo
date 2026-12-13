@@ -55,6 +55,16 @@
   body {
     background-color: #FFFFFF !important;
     color: #000000 !important;
+    margin: 0 !important;
+  }
+  body.printing-labels #root {
+    display: none !important;
+  }
+  .print-labels-sheet {
+    display: block !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    width: 100% !important;
   }
   .print-only-clean {
     box-shadow: none !important;

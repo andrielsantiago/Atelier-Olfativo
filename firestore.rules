@@ -186,7 +186,8 @@ service cloud.firestore {
           'ownerId', 'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
+          'ownerId', 'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras',
+          'estoqueMinimos', 'estoqueAjustes', 'updatedAt'
         ])
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
@@ -198,6 +199,8 @@ service cloud.firestore {
         && data.embalagens.size() <= 20
         && data.embalagensExtras is map
         && data.embalagensExtras.size() <= 100
+        && (!('estoqueMinimos' in data) || (data.estoqueMinimos is map && data.estoqueMinimos.size() <= 200))
+        && (!('estoqueAjustes' in data) || (data.estoqueAjustes is map && data.estoqueAjustes.size() <= 200))
         && data.updatedAt is timestamp;
     }
 
@@ -559,7 +562,8 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras', 'updatedAt'
+            'ratearFreteDesconto', 'ingredientesBase', 'embalagens', 'embalagensExtras',
+            'estoqueMinimos', 'estoqueAjustes', 'updatedAt'
           ]);
         allow delete: if isOwner(userId) && isNotBanned() && isValidId(userId) && isValidId(configId);
       }

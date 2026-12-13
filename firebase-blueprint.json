@@ -105,6 +105,8 @@
         "ingredientesBase": { "type": "object" },
         "embalagens": { "type": "object" },
         "embalagensExtras": { "type": "object" },
+        "estoqueMinimos": { "type": "object" },
+        "estoqueAjustes": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

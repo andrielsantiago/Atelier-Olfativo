@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronUp,
@@ -17,13 +18,16 @@ import {
   BASES_MAC,
   BASES_MAC_LEGADO,
   CASAS_FIXAS_MAC,
+  INGREDIENTES_BASE_PADRAO,
   NOTAS_SUGERIDAS_MAC,
   buscarBaseMacPorId,
   calcularCustoBaseMac,
   calcularCustoPerfumeCatalogo,
   calcularDataFinalMac,
+  calcularEstoqueInsumos,
   combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
+  extrairFormulaBaseMac,
   extrairNumeroEUnidade,
   formatCurrency,
   formatMlCost,
@@ -34,9 +38,12 @@ import {
   limparNomeEssenciaSelect,
   listarEssenciasInsumos,
   listarFrascosInsumos,
+  normalizarTexto,
   parseDecimalInput,
   parseQuantidadeInsumo,
+  resolverCustoEmbalagem,
   sanitizeDecimalInput,
+  textoCorrespondeKeywords,
 } from '../lib/costEngine';
 import { onTitleCaseChange } from '../lib/titleCaseInput';
 import { notifyAppToast } from '../lib/toastBus';
@@ -639,6 +646,107 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
     () => calcularDataFinalMac(dataInicio, diasTotaisNum),
     [dataInicio, diasTotaisNum]
   );
+
+  const stockBeforeThisBatch = useMemo(() => {
+    const others = editingRecord
+      ? maceracoes.filter((m) => m.id !== editingRecord.id)
+      : maceracoes;
+    return calcularEstoqueInsumos(compras, others, costConfig);
+  }, [compras, maceracoes, editingRecord, costConfig]);
+
+  const stockWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    if (stockBeforeThisBatch.itens.length === 0) return warnings;
+
+    const byKey = new Map(stockBeforeThisBatch.itens.map((i) => [i.itemKey, i]));
+
+    // 1) Essence stock check
+    const volEssNeeded = previewCusto.custoLote?.volEssLote || 0;
+    if (volEssNeeded > 0) {
+      const essKeyNorm = normalizarTexto(
+        essenciaModoCusto === 'auto' ? essenciaInsumoKey : essenciaNome
+      );
+      const essItem =
+        (essKeyNorm ? byKey.get(essKeyNorm) : undefined) ||
+        stockBeforeThisBatch.itens.find(
+          (i) =>
+            i.status !== 'sem-medida' &&
+            i.categoria === 'essencia' &&
+            essKeyNorm &&
+            (i.itemKey === essKeyNorm ||
+              normalizarTexto(limparNomeEssenciaSelect(i.nome)) === essKeyNorm)
+        );
+      if (essItem && essItem.status !== 'sem-medida' && volEssNeeded > essItem.saldo + 0.01) {
+        warnings.push(
+          `${essItem.nome}: precisa de ${formatVolumeMl(volEssNeeded)}${essItem.unidade}, disponível ${formatVolumeMl(Math.max(0, essItem.saldo))}${essItem.unidade}`
+        );
+      }
+    }
+
+    // 2) Base ingredients stock check
+    const volBaseNeeded = previewCusto.custoLote?.volBaseLote || 0;
+    if (volBaseNeeded > 0 && baseId) {
+      const linhas = extrairFormulaBaseMac(
+        baseId,
+        baseId === 'propria' ? ingredientesCustom : null
+      );
+      linhas.forEach((linha) => {
+        const qtyIng = volBaseNeeded * (linha.pct / 100);
+        if (qtyIng <= 0) return;
+        const linked = normalizarTexto(costConfig.ingredientesBase?.[linha.slug]?.itemKey || '');
+        const padrao = INGREDIENTES_BASE_PADRAO.find((i) => i.slug === linha.slug);
+        const kwGroups = padrao ? padrao.keywords : [[normalizarTexto(linha.nome || linha.slug)]];
+        const ingItem =
+          (linked && byKey.get(linked)?.status !== 'sem-medida' ? byKey.get(linked) : undefined) ||
+          stockBeforeThisBatch.itens.find(
+            (i) =>
+              i.status !== 'sem-medida' &&
+              (i.unidade === 'ml' || i.unidade === 'g') &&
+              (i.categoria === 'base' || i.categoria === 'outros') &&
+              textoCorrespondeKeywords(i.itemKey, kwGroups)
+          );
+        if (ingItem && qtyIng > ingItem.saldo + 0.01) {
+          warnings.push(
+            `${ingItem.nome}: precisa de ${formatVolumeMl(qtyIng)}${ingItem.unidade}, disponível ${formatVolumeMl(Math.max(0, ingItem.saldo))}${ingItem.unidade}`
+          );
+        }
+      });
+    }
+
+    // 3) Bottle allocation stock check
+    ([
+      { tam: '30', slot: 'frasco30' },
+      { tam: '50', slot: 'frasco50' },
+      { tam: '100', slot: 'frasco100' },
+    ] as const).forEach(({ tam, slot }) => {
+      const qty = Math.max(0, Number(frascosLote[tam] || 0));
+      if (qty <= 0) return;
+      const customKey = normalizarTexto(frascosCustom[tam] || '');
+      const res = resolverCustoEmbalagem(slot, costConfig, indice, customKey);
+      const itemKey = res.itemInfo?.itemKey;
+      const frItem = itemKey ? byKey.get(itemKey) : undefined;
+      if (frItem && frItem.status !== 'sem-medida' && qty > frItem.saldo + 0.01) {
+        warnings.push(
+          `${frItem.nome}: precisa de ${qty}un, disponível ${formatVolumeMl(Math.max(0, frItem.saldo))}un`
+        );
+      }
+    });
+
+    return warnings;
+  }, [
+    stockBeforeThisBatch.itens,
+    previewCusto.custoLote?.volEssLote,
+    previewCusto.custoLote?.volBaseLote,
+    essenciaModoCusto,
+    essenciaInsumoKey,
+    essenciaNome,
+    baseId,
+    ingredientesCustom,
+    costConfig,
+    frascosLote,
+    frascosCustom,
+    indice,
+  ]);
 
   if (!open) return null;
 
@@ -2491,6 +2599,19 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
 
         {/* Footer matching video full-width gold button */}
         <div className="border-t border-[#d4af37]/25 bg-[#151515] shrink-0">
+          {stockWarnings.length > 0 && (
+            <div className="px-5 sm:px-7 pt-3 pb-0">
+              <div className="px-3 py-2.5 rounded-lg border border-[#ff9800]/65 bg-[#ff9800]/10 text-[11px] text-[#ffd48a] flex items-start gap-2 break-words">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#ff9800] shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold text-[#ffb74d]">
+                    Aviso de estoque insuficiente (você ainda pode salvar):
+                  </p>
+                  <p className="leading-snug">{stockWarnings.slice(0, 3).join(' · ')}</p>
+                </div>
+              </div>
+            </div>
+          )}
           {error && (
             <div className="px-5 sm:px-7 pt-3 pb-0">
               <div className="px-3 py-2 rounded-lg border border-[#c94a4a]/80 bg-[#c94a4a]/15 text-[11px] text-[#ff8a8a] font-semibold flex items-start gap-2 break-words">

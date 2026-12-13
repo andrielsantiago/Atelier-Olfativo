@@ -22,6 +22,7 @@ import {
   extrairFontesCompartilhaveis,
   garantirConfigCustos,
   safeExternalUrl,
+  sanitizeNumericRecordMap,
   toInputDateUTC,
 } from './costEngine';
 import {
@@ -124,6 +125,44 @@ function clampInt(val: number, min: number, max: number): number {
   const n = Math.round(Number(val));
   if (!Number.isFinite(n)) return min;
   return Math.min(max, Math.max(min, n));
+}
+
+function mapDiarioEntriesFromDoc(rawDiario: unknown): DiarioMacEntry[] {
+  if (!Array.isArray(rawDiario)) return [];
+  return rawDiario.slice(0, 100).map((entry: Record<string, unknown>) => {
+    const out: DiarioMacEntry = {
+      titulo: String(entry?.titulo || ''),
+      texto: String(entry?.texto || ''),
+      data: toIsoString(entry?.data),
+    };
+    const marco = Number(entry?.marcoDias);
+    if (Number.isFinite(marco) && marco > 0) {
+      out.marcoDias = clampInt(marco, 1, 3650);
+    }
+    const estagio = String(entry?.estagio || '').trim().slice(0, 60);
+    if (estagio) out.estagio = estagio;
+    const aspecto = String(entry?.aspecto || '').trim().slice(0, 60);
+    if (aspecto) out.aspecto = aspecto;
+    return out;
+  });
+}
+
+function sanitizeDiarioEntriesForSave(diario: DiarioMacEntry[]): DiarioMacEntry[] {
+  return (diario || []).slice(0, 100).map((d) => {
+    const out: DiarioMacEntry = {
+      titulo: String(d.titulo || '').trim().slice(0, 100),
+      texto: String(d.texto || '').trim().slice(0, 600),
+      data: String(d.data || new Date().toISOString()).slice(0, 40),
+    };
+    if (d.marcoDias !== undefined && Number.isFinite(Number(d.marcoDias)) && Number(d.marcoDias) > 0) {
+      out.marcoDias = clampInt(Number(d.marcoDias), 1, 3650);
+    }
+    const estagio = String(d.estagio || '').trim().slice(0, 60);
+    if (estagio) out.estagio = estagio;
+    const aspecto = String(d.aspecto || '').trim().slice(0, 60);
+    if (aspecto) out.aspecto = aspecto;
+    return out;
+  });
 }
 
 export async function ensureUserProfile(user: User): Promise<AppUserProfile> {
@@ -729,6 +768,8 @@ export function subscribeAtelierData(
             ingredientesBase: raw.ingredientesBase || {},
             embalagens: raw.embalagens || {},
             embalagensExtras: raw.embalagensExtras || {},
+            estoqueMinimos: raw.estoqueMinimos || {},
+            estoqueAjustes: raw.estoqueAjustes || {},
             updatedAt: toIsoString(raw.updatedAt),
           })
         );
@@ -833,13 +874,7 @@ export function subscribeAtelierData(
               notaFixacao: Number(r.notaFixacao || 0),
               notaMedia: Number(r.notaMedia || 0),
               feedback: String(r.feedback || ''),
-              diario: Array.isArray(r.diario)
-                ? r.diario.map((entry: Record<string, unknown>) => ({
-                    titulo: String(entry?.titulo || ''),
-                    texto: String(entry?.texto || ''),
-                    data: toIsoString(entry?.data),
-                  }))
-                : [],
+              diario: mapDiarioEntriesFromDoc(r.diario),
               arquivadoHistorico: Boolean(r.arquivadoHistorico),
               arquivadoEm: toOptionalIsoString(r.arquivadoEm),
               diasMaceradosFinal:
@@ -985,6 +1020,8 @@ export async function saveCostConfig(
     ingredientesBase: clean.ingredientesBase,
     embalagens: clean.embalagens,
     embalagensExtras: clean.embalagensExtras,
+    estoqueMinimos: sanitizeNumericRecordMap(clean.estoqueMinimos, 0, 1000000, 200),
+    estoqueAjustes: sanitizeNumericRecordMap(clean.estoqueAjustes, -1000000, 1000000, 200),
     updatedAt: serverTimestamp(),
   });
 
@@ -997,6 +1034,8 @@ export async function saveCostConfig(
         ingredientesBase: payload.ingredientesBase,
         embalagens: payload.embalagens,
         embalagensExtras: payload.embalagensExtras,
+        estoqueMinimos: payload.estoqueMinimos,
+        estoqueAjustes: payload.estoqueAjustes,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -1197,11 +1236,7 @@ export async function updateMaceracaoDiario(
   shareToken?: string
 ): Promise<void> {
   const path = `users/${uid}/maceracoes/${macId}`;
-  const cleanDiario = diario.slice(0, 100).map((d) => ({
-    titulo: String(d.titulo || '').trim().slice(0, 100),
-    texto: String(d.texto || '').trim().slice(0, 600),
-    data: String(d.data || new Date().toISOString()).slice(0, 40),
-  }));
+  const cleanDiario = stripUndefinedDeep(sanitizeDiarioEntriesForSave(diario));
   try {
     await updateDoc(doc(db, 'users', uid, 'maceracoes', macId), {
       diario: cleanDiario,
@@ -1346,11 +1381,7 @@ function buildSharedPayloadFromRecord(
 ) {
   const dateObj = new Date(`${toInputDateUTC(record.dataInicio)}T00:00:00Z`);
 
-  const cleanDiario = (record.diario || []).slice(0, 100).map((d) => ({
-    titulo: String(d.titulo || '').trim().slice(0, 100),
-    texto: String(d.texto || '').trim().slice(0, 600),
-    data: String(d.data || new Date().toISOString()).slice(0, 40),
-  }));
+  const cleanDiario = stripUndefinedDeep(sanitizeDiarioEntriesForSave(record.diario || []));
 
   const generoClean =
     record.genero === 'feminino' ||
@@ -1590,13 +1621,7 @@ export async function getSharedFichaByToken(
     notaFixacao: Number(r.notaFixacao || 0),
     notaMedia: Number(r.notaMedia || 0),
     feedback: String(r.feedback || ''),
-    diario: Array.isArray(r.diario)
-      ? r.diario.map((entry: Record<string, unknown>) => ({
-          titulo: String(entry?.titulo || ''),
-          texto: String(entry?.texto || ''),
-          data: toIsoString(entry?.data),
-        }))
-      : [],
+    diario: mapDiarioEntriesFromDoc(r.diario),
     arquivadoHistorico: Boolean(r.arquivadoHistorico),
     diasMaceradosFinal:
       r.diasMaceradosFinal !== null && r.diasMaceradosFinal !== undefined

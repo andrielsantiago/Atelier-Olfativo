@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Calendar,
   CheckCircle2,
   Copy,
   Edit3,
   FileText,
   FlaskConical,
+  GitCompare,
   RotateCcw,
   Search,
+  Tag,
   Trash2,
+  Trophy,
 } from 'lucide-react';
 import {
   calcularCustoPerfumeCatalogo,
@@ -18,6 +22,7 @@ import {
   formatPtBrDateUTC,
   formatVolumeMl,
   fraseSituacaoMac,
+  gerarArquivoIcsMaceracao,
   normalizarTexto,
 } from '../lib/costEngine';
 import { onTitleCaseChange } from '../lib/titleCaseInput';
@@ -44,6 +49,7 @@ interface MaceracaoViewProps {
   onEditMaceracao: (record: MaceracaoRecord) => void;
   onDuplicateMaceracao: (record: MaceracaoRecord) => void;
   onOpenFicha: (record: MaceracaoRecord) => void;
+  onOpenEtiqueta?: (record: MaceracaoRecord) => void;
 }
 
 export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
@@ -56,9 +62,11 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
   onEditMaceracao,
   onDuplicateMaceracao,
   onOpenFicha,
+  onOpenEtiqueta,
 }) => {
-  const [subTab, setSubTab] = useState<'ativos' | 'historico'>('ativos');
+  const [subTab, setSubTab] = useState<'ativos' | 'historico' | 'comparar'>('ativos');
   const [searchTerm, setSearchTerm] = useState('');
+  const [compareIds, setCompareIds] = useState<[string, string, string]>(['', '', '']);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmClearHist, setConfirmClearHist] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -94,6 +102,135 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
       return hay.includes(q);
     });
   }, [subTab, ativos, historico, searchTerm]);
+
+  const formulaFamilies = useMemo(() => {
+    const groups = new Map<string, { label: string; items: MaceracaoRecord[] }>();
+    maceracoes.forEach((m) => {
+      const label = (m.insp || m.nome || '').trim();
+      const key = normalizarTexto(label);
+      if (!key || key === 'criacao autoral' || key === 'autoral') return;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.items.push(m);
+      } else {
+        groups.set(key, { label, items: [m] });
+      }
+    });
+    return Array.from(groups.entries())
+      .map(([key, val]) => ({
+        key,
+        label: val.label,
+        items: [...val.items].sort((a, b) =>
+          String(a.dataInicio || '').localeCompare(String(b.dataInicio || ''))
+        ),
+      }))
+      .filter((g) => g.items.length >= 2)
+      .sort((a, b) => b.items.length - a.items.length);
+  }, [maceracoes]);
+
+  const effectiveCompareIds = useMemo<[string, string, string]>(() => {
+    const validIds = new Set(maceracoes.map((m) => m.id));
+    let [v1, v2, v3] = compareIds;
+    if (v1 && !validIds.has(v1)) v1 = '';
+    if (v2 && !validIds.has(v2)) v2 = '';
+    if (v3 && !validIds.has(v3)) v3 = '';
+    if (!v1 && !v2 && maceracoes.length >= 2) {
+      const seed = formulaFamilies[0]?.items || maceracoes;
+      v1 = seed[0]?.id || '';
+      v2 = seed[1]?.id || '';
+      v3 = seed[2]?.id || '';
+    }
+    return [v1, v2, v3];
+  }, [compareIds, maceracoes, formulaFamilies]);
+
+  const comparedItems = useMemo(() => {
+    const slots = [
+      { slot: 'V1', id: effectiveCompareIds[0] },
+      { slot: 'V2', id: effectiveCompareIds[1] },
+      { slot: 'V3', id: effectiveCompareIds[2] },
+    ];
+    return slots
+      .map((s) => {
+        const rec = maceracoes.find((m) => m.id === s.id);
+        if (!rec) return null;
+        const calc = calcularDiasMac(rec.dataInicio, rec.diasTotais);
+        const custo = calcularCustoPerfumeCatalogo(
+          {
+            baseId: rec.baseId,
+            ingredientesCustom: rec.ingredientesCustom,
+            concentracao: rec.concentracao,
+            essenciaInsumoKey: rec.essenciaInsumoKey,
+            essenciaModoCusto: rec.essenciaModoCusto,
+            essenciaCustoMl: rec.essenciaCustoMl,
+            volumeLote: rec.volumeLote,
+            modoCalculoLote: rec.modoCalculoLote,
+            essenciaLoteMl: rec.essenciaLoteMl,
+            frascosLote: rec.frascosLote,
+            absorverSobraCusto: rec.absorverSobraCusto,
+            tamanhosCatalogo: rec.tamanhosCatalogo,
+            frascosCustom: rec.frascosCustom,
+          },
+          compras,
+          costConfig,
+          indice
+        );
+        const concFrac = Math.max(0, Math.min(1, (parseFloat(String(rec.concentracao).replace(',', '.')) || 0) / 100));
+        const custoLiq100 =
+          custo.essenciaMl > 0 || custo.baseInfo.custoPorMl > 0
+            ? 100 * concFrac * custo.essenciaMl + 100 * (1 - concFrac) * custo.baseInfo.custoPorMl
+            : 0;
+        return { slot: s.slot, rec, calc, custo, custoLiq100 };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  }, [effectiveCompareIds, maceracoes, compras, costConfig, indice]);
+
+  const compareBest = useMemo(() => {
+    if (comparedItems.length < 2) {
+      return {
+        maxSim: 0,
+        maxProj: 0,
+        maxFix: 0,
+        maxMedia: 0,
+        minLiq100: 0,
+        min50: 0,
+      };
+    }
+    const maxOf = (fn: (x: (typeof comparedItems)[number]) => number) =>
+      Math.max(...comparedItems.map(fn));
+    const minPosOf = (fn: (x: (typeof comparedItems)[number]) => number) => {
+      const vals = comparedItems.map(fn).filter((v) => v > 0);
+      return vals.length > 0 ? Math.min(...vals) : 0;
+    };
+    return {
+      maxSim: maxOf((x) => x.rec.notaSimilaridade || 0),
+      maxProj: maxOf((x) => x.rec.notaProjecao || 0),
+      maxFix: maxOf((x) => x.rec.notaFixacao || 0),
+      maxMedia: maxOf((x) => x.rec.notaMedia || 0),
+      minLiq100: minPosOf((x) => x.custoLiq100),
+      min50: minPosOf((x) => x.custo.tamanhos[50]?.total || 0),
+    };
+  }, [comparedItems]);
+
+  const handleDownloadIcs = (m: MaceracaoRecord) => {
+    try {
+      const ics = gerarArquivoIcsMaceracao(m);
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug = (m.numeroLote || m.nome || m.insp || 'maceracao')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-');
+      a.href = url;
+      a.download = `lembrete-${slug}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notifyAppToast('Lembrete de calendário (.ics) baixado!');
+    } catch {
+      notifyAppToast('Não foi possível gerar o arquivo .ics.', 'error');
+    }
+  };
 
   const handleConclude = async (m: MaceracaoRecord) => {
     setActionError(null);
@@ -173,13 +310,13 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
         </div>
       )}
 
-      {/* 2-Column Full-Width Sub-Tabs + Search */}
+      {/* 3-Column Sub-Tabs + Search */}
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setSubTab('ativos')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all duration-150 flex items-center justify-center gap-1.5 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
+            className={`min-h-[42px] py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all duration-150 flex items-center justify-center gap-1.5 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
               subTab === 'ativos'
                 ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[0_4px_14px_rgba(201,162,39,0.14)]'
                 : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
@@ -196,7 +333,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('historico')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all duration-150 flex items-center justify-center gap-1.5 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
+            className={`min-h-[42px] py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all duration-150 flex items-center justify-center gap-1.5 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
               subTab === 'historico'
                 ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[0_4px_14px_rgba(201,162,39,0.14)]'
                 : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
@@ -205,57 +342,360 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
             <span aria-hidden="true">📜</span>
             <span>Histórico ({historico.length})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('comparar')}
+            className={`min-h-[42px] py-2.5 px-3 rounded-xl text-xs font-semibold border cursor-pointer transition-all duration-150 flex items-center justify-center gap-1.5 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] ${
+              subTab === 'comparar'
+                ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[0_4px_14px_rgba(201,162,39,0.14)]'
+                : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
+            }`}
+          >
+            <GitCompare className="w-3.5 h-3.5 shrink-0" />
+            <span>Comparar Versões</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              autoCapitalize="words"
-              value={searchTerm}
-              onChange={(e) => onTitleCaseChange(e, setSearchTerm)}
-              placeholder="Buscar por lote, nome, inspiração, essência, base..."
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
-            />
-          </div>
-
-          {subTab === 'historico' && historico.length > 0 && (
-            <div>
-              {confirmClearHist ? (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleClearHistorico}
-                    disabled={busyId === '__clear__'}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#c94a4a] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Confirmar limpeza
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearHist(false)}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#444444] bg-[#151515] text-xs text-[#cccccc] cursor-pointer"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearHist(true)}
-                  className="px-3 py-2 rounded-lg border border-[#c94a4a]/60 bg-[#151515] text-xs font-semibold text-[#ff6b6b] hover:bg-[#c94a4a]/15 cursor-pointer whitespace-nowrap"
-                >
-                  Limpar histórico
-                </button>
-              )}
+        {subTab !== 'comparar' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoCapitalize="words"
+                value={searchTerm}
+                onChange={(e) => onTitleCaseChange(e, setSearchTerm)}
+                placeholder="Buscar por lote, nome, inspiração, essência, base..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+              />
             </div>
-          )}
-        </div>
+
+            {subTab === 'historico' && historico.length > 0 && (
+              <div>
+                {confirmClearHist ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleClearHistorico}
+                      disabled={busyId === '__clear__'}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#c94a4a] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirmar limpeza
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearHist(false)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#444444] bg-[#151515] text-xs text-[#cccccc] cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearHist(true)}
+                    className="px-3 py-2 rounded-lg border border-[#c94a4a]/60 bg-[#151515] text-xs font-semibold text-[#ff6b6b] hover:bg-[#c94a4a]/15 cursor-pointer whitespace-nowrap"
+                  >
+                    Limpar histórico
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Cards Grid */}
-      {loading ? (
+      {/* Comparador de Versões V1 / V2 / V3 */}
+      {subTab === 'comparar' ? (
+        <div className="space-y-4">
+          {maceracoes.length < 2 ? (
+            <div className="p-10 rounded-xl border border-[#333333] bg-[#151515] text-center space-y-3">
+              <GitCompare className="w-8 h-8 text-[#c9a227] mx-auto" />
+              <p className="font-serif text-2xl font-bold text-[#f5d97a]">
+                Registre pelo menos 2 lotes para comparar
+              </p>
+              <p className="text-xs text-[#999999] max-w-md mx-auto">
+                Duplique uma maceração mudando a concentração, base ou tempo de descanso e compare lado a lado notas, projeção, fixação e custo unitário.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="p-4 sm:p-5 rounded-xl border border-[#c9a227]/40 bg-[#151515] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
+                      Comparador de Versões da Fórmula
+                    </h2>
+                    <p className="text-xs text-[#999999]">
+                      Compare até 3 lotes lado a lado para escolher a melhor versão em notas, desempenho e custo.
+                    </p>
+                  </div>
+                </div>
+
+                {formulaFamilies.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
+                      Fórmulas com múltiplas versões detectadas
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {formulaFamilies.map((fam) => (
+                        <button
+                          key={fam.key}
+                          type="button"
+                          onClick={() =>
+                            setCompareIds([
+                              fam.items[0]?.id || '',
+                              fam.items[1]?.id || '',
+                              fam.items[2]?.id || '',
+                            ])
+                          }
+                          className="px-3 py-1.5 rounded-xl border border-[#c9a227]/50 bg-[#c9a227]/12 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all"
+                        >
+                          {fam.label} ({fam.items.length} versões)
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(['Versão 1 (V1)', 'Versão 2 (V2)', 'Versão 3 (V3 opcional)'] as const).map(
+                    (label, idx) => (
+                      <div key={label}>
+                        <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                          {label}
+                        </label>
+                        <select
+                          value={effectiveCompareIds[idx]}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCompareIds((prev) => {
+                              const base =
+                                prev[0] || prev[1] || prev[2] ? [...prev] : [...effectiveCompareIds];
+                              base[idx] = val;
+                              return [base[0] || '', base[1] || '', base[2] || ''];
+                            });
+                          }}
+                          className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#111111] text-xs text-white focus:outline-none focus:border-[#c9a227]"
+                        >
+                          <option value="">
+                            {idx === 2 ? 'Nenhuma (comparar 2 lotes)' : 'Selecionar lote...'}
+                          </option>
+                          {maceracoes.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.numeroLote || 'LOTE'} · {m.nome || m.insp} ({m.concentracao}%)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+
+              {comparedItems.length < 2 ? (
+                <div className="p-6 rounded-xl border border-[#333333] bg-[#151515] text-center text-xs text-[#999999]">
+                  Selecione pelo menos 2 lotes acima para visualizar a comparação.
+                </div>
+              ) : (
+                <div
+                  className={`grid grid-cols-1 gap-4 ${
+                    comparedItems.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+                  }`}
+                >
+                  {comparedItems.map(({ slot, rec, calc, custo, custoLiq100 }) => {
+                    const titulo = rec.nome || rec.essenciaNome || rec.insp || rec.numeroLote;
+                    const isBestMedia =
+                      compareBest.maxMedia > 0 && rec.notaMedia === compareBest.maxMedia;
+                    const isBestCost100 =
+                      compareBest.minLiq100 > 0 &&
+                      Math.abs(custoLiq100 - compareBest.minLiq100) < 0.01;
+                    const isBest50 =
+                      compareBest.min50 > 0 &&
+                      custo.tamanhos[50]?.total > 0 &&
+                      Math.abs(custo.tamanhos[50].total - compareBest.min50) < 0.01;
+
+                    return (
+                      <article
+                        key={`${slot}-${rec.id}`}
+                        className={`p-4 sm:p-5 rounded-2xl border bg-[#151515] flex flex-col justify-between gap-4 ${
+                          isBestMedia ? 'border-[#c9a227]' : 'border-[#333333]'
+                        }`}
+                      >
+                        <div className="space-y-3.5">
+                          <div className="flex items-start justify-between gap-2 border-b border-[#2a2a2a] pb-3">
+                            <div className="min-w-0">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#c9a227]/45 bg-[#c9a227]/12 text-[10px] font-mono font-bold text-[#f5d97a]">
+                                {slot} · {rec.numeroLote || 'LOTE'}
+                              </span>
+                              <h3 className="font-serif text-xl font-bold text-[#f5d97a] mt-1 break-words">
+                                {titulo}
+                              </h3>
+                              {rec.insp && (
+                                <p className="text-xs italic text-[#999999]">
+                                  Inspirado em &ldquo;{rec.insp}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                            {isBestMedia && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#25D366]/60 bg-[#25D366]/15 text-[10px] font-bold text-[#7ef3a8] shrink-0">
+                                <Trophy className="w-3 h-3" />
+                                Melhor Nota
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Formula Params */}
+                          <div className="space-y-1.5 text-xs">
+                            <div className="flex justify-between gap-2 text-[#cccccc]">
+                              <span className="text-[#888888]">Concentração</span>
+                              <strong className="font-mono text-[#f5d97a]">{rec.concentracao}%</strong>
+                            </div>
+                            <div className="flex justify-between gap-2 text-[#cccccc]">
+                              <span className="text-[#888888]">Base</span>
+                              <strong className="text-right truncate max-w-[65%]">
+                                {(rec.baseNome || rec.baseId).replace('⭐ ', '')}
+                              </strong>
+                            </div>
+                            <div className="flex justify-between gap-2 text-[#cccccc]">
+                              <span className="text-[#888888]">Manipulação</span>
+                              <span>{rec.manipulado === 'peso' ? 'Peso (g)' : 'Volume (ml)'}</span>
+                            </div>
+                            <div className="flex justify-between gap-2 text-[#cccccc]">
+                              <span className="text-[#888888]">Início / Tempo</span>
+                              <span className="font-mono tabular-nums">
+                                {formatPtBrDateUTC(rec.dataInicio)} ·{' '}
+                                {rec.arquivadoHistorico
+                                  ? `${rec.diasMaceradosFinal ?? calc.decorridos}d`
+                                  : `${calc.decorridos}/${rec.diasTotais}d`}
+                              </span>
+                            </div>
+                            <div className="flex justify-between gap-2 text-[#cccccc]">
+                              <span className="text-[#888888]">Resultado</span>
+                              <span className="font-semibold">
+                                {rec.resultado === 'aprovado'
+                                  ? '✅ Aprovado'
+                                  : rec.resultado === 'reprovado'
+                                    ? '❌ Reprovado'
+                                    : '⏳ Em Teste'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Scores */}
+                          <div className="p-3 rounded-xl border border-[#2a2a2a] bg-[#111111] space-y-1.5 text-xs font-mono tabular-nums">
+                            <p className="font-sans text-[10px] uppercase tracking-wider text-[#aaaaaa] font-bold">
+                              Desempenho Olfativo
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div className="flex justify-between">
+                                <span className="text-[#888888]">Simil.:</span>
+                                <strong
+                                  className={
+                                    compareBest.maxSim > 0 && rec.notaSimilaridade === compareBest.maxSim
+                                      ? 'text-[#25D366]'
+                                      : 'text-[#eeeeee]'
+                                  }
+                                >
+                                  {rec.notaSimilaridade > 0 ? `${rec.notaSimilaridade}/10` : '—'}
+                                </strong>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-[#888888]">Proj.:</span>
+                                <strong
+                                  className={
+                                    compareBest.maxProj > 0 && rec.notaProjecao === compareBest.maxProj
+                                      ? 'text-[#25D366]'
+                                      : 'text-[#eeeeee]'
+                                  }
+                                >
+                                  {rec.notaProjecao > 0 ? `${rec.notaProjecao}/10` : '—'}
+                                </strong>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-[#888888]">Fix.:</span>
+                                <strong
+                                  className={
+                                    compareBest.maxFix > 0 && rec.notaFixacao === compareBest.maxFix
+                                      ? 'text-[#25D366]'
+                                      : 'text-[#eeeeee]'
+                                  }
+                                >
+                                  {rec.notaFixacao > 0 ? `${rec.notaFixacao}/10` : '—'}
+                                </strong>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-[#888888]">Média:</span>
+                                <strong
+                                  className={
+                                    isBestMedia ? 'text-[#f5d97a]' : 'text-[#eeeeee]'
+                                  }
+                                >
+                                  {rec.notaMedia > 0 ? `${rec.notaMedia.toFixed(1)}/10` : '—'}
+                                </strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Costs */}
+                          <div className="p-3 rounded-xl border border-[#2a2a2a] bg-[#111111] space-y-1.5 text-xs font-mono tabular-nums">
+                            <p className="font-sans text-[10px] uppercase tracking-wider text-[#aaaaaa] font-bold">
+                              Custo Estimado
+                            </p>
+                            <div className="flex justify-between">
+                              <span className="text-[#888888]">Líquido (100ml)</span>
+                              <strong className={isBestCost100 ? 'text-[#25D366]' : 'text-[#eeeeee]'}>
+                                {custoLiq100 > 0 ? formatCurrency(custoLiq100) : '—'}
+                              </strong>
+                            </div>
+                            {([30, 50, 100] as const).map((t) => {
+                              const val = custo.tamanhos[t]?.total || 0;
+                              const highlight = t === 50 && isBest50;
+                              return (
+                                <div key={t} className="flex justify-between">
+                                  <span className="text-[#888888]">Frasco {t}ml</span>
+                                  <strong className={highlight ? 'text-[#25D366]' : 'text-[#f5d97a]'}>
+                                    {val > 0 ? formatCurrency(val) : '—'}
+                                  </strong>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {(rec.notasOlfativas.length > 0 || rec.feedback) && (
+                            <div className="space-y-1 text-xs text-[#bbbbbb]">
+                              {rec.notasOlfativas.length > 0 && (
+                                <p>
+                                  <strong className="text-[#cccccc]">Notas:</strong>{' '}
+                                  {rec.notasOlfativas.join(' · ')}
+                                </p>
+                              )}
+                              {rec.feedback && (
+                                <p className="line-clamp-3 italic text-[#999999]">
+                                  &ldquo;{rec.feedback}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenFicha(rec)}
+                          className="min-h-[40px] w-full px-3 py-2 rounded-xl border border-[#4a90e2]/70 bg-[#4a90e2]/15 text-[#7bb4f5] text-xs font-semibold hover:bg-[#4a90e2] hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Abrir Ficha ({rec.numeroLote || slot})</span>
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : loading ? (
         <div className="py-12 text-center text-xs text-[#888888]">
           Carregando lotes de maceração...
         </div>
@@ -617,11 +1057,7 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div
-                    className={`grid gap-2 ${
-                      m.arquivadoHistorico ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
-                    }`}
-                  >
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenFicha(m)}
@@ -638,6 +1074,26 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                       <Edit3 className="w-3.5 h-3.5 shrink-0" />
                       Editar
                     </button>
+                    {onOpenEtiqueta && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenEtiqueta(m)}
+                        className="min-h-[42px] px-2.5 py-2 rounded-xl border border-[#d4af37]/55 bg-[#d4af37]/10 text-xs font-semibold text-[#f5d97a] hover:bg-[#d4af37] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 whitespace-nowrap"
+                      >
+                        <Tag className="w-3.5 h-3.5 shrink-0" />
+                        Etiqueta
+                      </button>
+                    )}
+                    {!m.arquivadoHistorico && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadIcs(m)}
+                        className="min-h-[42px] px-2.5 py-2 rounded-xl border border-[#25D366]/60 bg-[#25D366]/10 text-xs font-semibold text-[#7ef3a8] hover:bg-[#25D366] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 whitespace-nowrap"
+                      >
+                        <Calendar className="w-3.5 h-3.5 shrink-0" />
+                        Agenda .ics
+                      </button>
+                    )}
                     {m.arquivadoHistorico && (
                       <>
                         <button

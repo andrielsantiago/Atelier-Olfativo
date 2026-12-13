@@ -63,6 +63,8 @@ export interface CostProductionConfig {
   ingredientesBase: Record<string, IngredienteBaseConfig>;
   embalagens: Record<string, EmbalagemConfig>;
   embalagensExtras: Record<string, EmbalagemExtraConfig>;
+  estoqueMinimos?: Record<string, number>;
+  estoqueAjustes?: Record<string, number>;
   updatedAt?: string;
 }
 
@@ -84,6 +86,9 @@ export interface DiarioMacEntry {
   titulo: string;
   texto: string;
   data: string; // ISO
+  marcoDias?: number;
+  estagio?: string;
+  aspecto?: string;
 }
 
 export type GeneroPerfume = 'feminino' | 'masculino' | 'compartilhado';
@@ -379,5 +384,48 @@ export interface AdminUserSummary {
   lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type StockItemStatus = 'ok' | 'baixo' | 'esgotado' | 'sem-medida';
+
+export interface StockItemSummary {
+  itemKey: string;
+  nome: string;
+  categoria: InsumoCategoriaId;
+  unidade: 'ml' | 'g' | 'un';
+  comprado: number;
+  consumido: number;
+  ajusteManual: number;
+  saldo: number;
+  minimo: number;
+  minimoPadrao: number;
+  percentualRestante: number;
+  status: StockItemStatus;
+  ultimaCompraData: string;
+  ultimoFornecedor: string;
+  ultimoLink: string;
+  ultimoWhatsapp: string;
+  ultimaCompra?: InsumoCompra;
+  movimentosCount: number;
+}
+
+export interface StockCalculationResult {
+  itens: StockItemSummary[];
+  totalMonitorados: number;
+  okCount: number;
+  baixoCount: number;
+  esgotadoCount: number;
+  alertCount: number;
+}
+
+export interface PricingBreakdown {
+  custoUnitario: number;
+  lucroDesejadoPct: number;
+  taxaVendaPct: number;
+  precoSugerido: number;
+  valorTaxa: number;
+  lucroLiquido: number;
+  margemLiquidaPct: number;
+  multiplicador: number;
 }
 

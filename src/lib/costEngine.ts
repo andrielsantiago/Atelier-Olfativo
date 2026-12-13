@@ -15,9 +15,13 @@ import {
   MaceracaoRecord,
   ParsedQuantidade,
   PerfumeCatalogCostResult,
+  PricingBreakdown,
   ResolvedEmbalagemExtraResult,
   ResolvedEmbalagemResult,
   SharedInsumoSource,
+  StockCalculationResult,
+  StockItemStatus,
+  StockItemSummary,
   TamanhoCostBreakdown,
   TamanhoCustomCostBreakdown,
   TamanhoML,
@@ -265,6 +269,24 @@ export const EMBALAGENS_PADRAO_SLOTS: Array<{
   },
 ];
 
+export function sanitizeNumericRecordMap(
+  raw: unknown,
+  minVal: number,
+  maxVal: number,
+  maxEntries = 200
+): Record<string, number> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= maxEntries) break;
+    const key = String(k || '').trim().slice(0, 160);
+    const num = Number(v);
+    if (!key || !Number.isFinite(num)) continue;
+    out[key] = Math.min(maxVal, Math.max(minVal, Number(num.toFixed(4))));
+  }
+  return out;
+}
+
 export function criarConfigCustosPadrao(): CostProductionConfig {
   const ingredientesBase: CostProductionConfig['ingredientesBase'] = {};
   INGREDIENTES_BASE_PADRAO.forEach((ing) => {
@@ -279,6 +301,8 @@ export function criarConfigCustosPadrao(): CostProductionConfig {
     ingredientesBase,
     embalagens,
     embalagensExtras: {},
+    estoqueMinimos: {},
+    estoqueAjustes: {},
   };
 }
 
@@ -296,6 +320,8 @@ export function garantirConfigCustos(raw?: Partial<CostProductionConfig> | null)
       ...(raw.embalagens || {}),
     },
     embalagensExtras: { ...(raw.embalagensExtras || {}) },
+    estoqueMinimos: sanitizeNumericRecordMap(raw.estoqueMinimos, 0, 1000000),
+    estoqueAjustes: sanitizeNumericRecordMap(raw.estoqueAjustes, -1000000, 1000000),
     updatedAt: raw.updatedAt,
   };
 }
@@ -1926,3 +1952,487 @@ export function extrairFontesCompartilhaveis(
 
   return results.slice(0, 20);
 }
+
+// =====================================================================
+// Feature 1: Estoque Automático e Alerta de Reposição
+// =====================================================================
+
+export function minimoPadraoEstoque(
+  categoria: InsumoCategoriaId,
+  unidade: 'ml' | 'g' | 'un'
+): number {
+  if (categoria === 'essencia') return 20;
+  if (categoria === 'base') return 200;
+  if (categoria === 'frasco' || categoria === 'embalagem') return 5;
+  return unidade === 'un' ? 2 : 50;
+}
+
+export function calcularEstoqueInsumos(
+  compras: InsumoCompra[],
+  maceracoes: MaceracaoRecord[],
+  rawConfig?: CostProductionConfig | null
+): StockCalculationResult {
+  const cfg = garantirConfigCustos(rawConfig);
+  const indice = construirIndiceItensInsumo(compras, cfg);
+  const ordenadas = ordenarComprasMaisRecentes(compras);
+
+  interface StockAcc {
+    itemKey: string;
+    nome: string;
+    categoria: InsumoCategoriaId;
+    unidade: 'ml' | 'g' | 'un';
+    hasMeasurable: boolean;
+    comprado: number;
+    consumido: number;
+    ultimaCompraData: string;
+    ultimoFornecedor: string;
+    ultimoLink: string;
+    ultimoWhatsapp: string;
+    ultimaCompra?: InsumoCompra;
+    movimentosCount: number;
+  }
+
+  const accMap = new Map<string, StockAcc>();
+
+  // 1) Accumulate purchases (newest-first so metadata captures the most recent purchase)
+  ordenadas.forEach((compra) => {
+    const itens = normalizarItensCompra(compra);
+    const dataStr = formatPtBrDateUTC(compra.dataCompra);
+
+    for (let itIdx = itens.length - 1; itIdx >= 0; itIdx--) {
+      const it = itens[itIdx];
+      if (it.categoria === 'frete') continue;
+      const keyBase = normalizarTexto(it.nome);
+      if (!keyBase) continue;
+
+      const ehEssencia = it.categoria === 'essencia' || keyBase.includes('essencia');
+      const key =
+        ehEssencia && (keyBase === 'essencia' || keyBase === 'essencias')
+          ? `${keyBase}__${compra.id}__${itIdx}`
+          : keyBase;
+
+      const parsed = parseQuantidadeInsumo(it.quantidade, it.categoria);
+      const fallbackUnit: 'ml' | 'g' | 'un' =
+        it.categoria === 'essencia' || it.categoria === 'base' ? 'ml' : 'un';
+      const unit: 'ml' | 'g' | 'un' = parsed ? parsed.unidade : fallbackUnit;
+
+      let entry = accMap.get(key);
+      if (!entry) {
+        entry = {
+          itemKey: key,
+          nome: it.nome,
+          categoria: it.categoria,
+          unidade: unit,
+          hasMeasurable: Boolean(parsed && parsed.qtdBase > 0),
+          comprado: 0,
+          consumido: 0,
+          ultimaCompraData: dataStr,
+          ultimoFornecedor: compra.fornecedor || '',
+          ultimoLink: safeExternalUrl(compra.link || ''),
+          ultimoWhatsapp: String(compra.whatsapp || '').replace(/\D/g, ''),
+          ultimaCompra: compra,
+          movimentosCount: 0,
+        };
+        accMap.set(key, entry);
+      }
+
+      if (parsed && parsed.qtdBase > 0) {
+        entry.comprado += parsed.qtdBase;
+        entry.hasMeasurable = true;
+        entry.unidade = parsed.unidade;
+      }
+      entry.movimentosCount += 1;
+    }
+  });
+
+  // Helper to resolve matching base stock itemKey
+  const accList = Array.from(accMap.values());
+  const resolveBaseAccKey = (slug: string, nomeDisplay: string): string | null => {
+    const linked = normalizarTexto(cfg.ingredientesBase?.[slug]?.itemKey || '');
+    if (linked && accMap.has(linked)) {
+      const e = accMap.get(linked)!;
+      if (e.hasMeasurable && (e.unidade === 'ml' || e.unidade === 'g')) return linked;
+    }
+    const padrao = INGREDIENTES_BASE_PADRAO.find((i) => i.slug === slug);
+    const kwGroups = padrao
+      ? padrao.keywords
+      : [[normalizarTexto(nomeDisplay || slug)]];
+    const match =
+      accList.find(
+        (x) =>
+          x.hasMeasurable &&
+          (x.unidade === 'ml' || x.unidade === 'g') &&
+          (x.categoria === 'base' || x.categoria === 'outros') &&
+          textoCorrespondeKeywords(x.itemKey, kwGroups)
+      ) ||
+      accList.find(
+        (x) =>
+          x.hasMeasurable &&
+          (x.unidade === 'ml' || x.unidade === 'g') &&
+          textoCorrespondeKeywords(x.itemKey, kwGroups)
+      );
+    return match ? match.itemKey : null;
+  };
+
+  // Precompute extra packaging keys configured by user
+  const usedEmbKeys = new Set<string>();
+  const stdEmbSlots: Array<'frasco30' | 'frasco50' | 'frasco100' | 'caixa' | 'etiqueta' | 'sacola'> = [
+    'frasco30',
+    'frasco50',
+    'frasco100',
+    'caixa',
+    'etiqueta',
+    'sacola',
+  ];
+  stdEmbSlots.forEach((slot) => {
+    const res = resolverCustoEmbalagem(slot, cfg, indice);
+    if (res.itemInfo?.itemKey) usedEmbKeys.add(res.itemInfo.itemKey);
+  });
+  const extrasAtivosKeys = listarEmbalagensExtrasInsumos(compras, cfg, usedEmbKeys)
+    .map((info) => resolverCustoEmbalagemExtra(info, cfg))
+    .filter((ex) => ex.ativo && accMap.has(ex.itemKey))
+    .map((ex) => ex.itemKey);
+
+  // 2) Deduct maceration batches
+  maceracoes.forEach((m) => {
+    const concRaw = String(m.concentracao || 0).replace(',', '.');
+    const concPct = Math.max(0, Math.min(100, parseFloat(concRaw) || 0));
+
+    let volLote = 0;
+    let volEssLote = 0;
+    let volBaseLote = 0;
+    const parsedLote = parseQuantidadeInsumo(m.volumeLote || '', 'essencia');
+    const qtdAcima =
+      parsedLote &&
+      (parsedLote.tipo === 'volume' || parsedLote.tipo === 'peso') &&
+      parsedLote.qtdBase > 0
+        ? parsedLote.qtdBase
+        : 0;
+    const essLoteInput = Number(m.essenciaLoteMl || 0);
+
+    if (m.modoCalculoLote === 'essencia' && concPct > 0) {
+      const legacyTotalNoVolume =
+        essLoteInput > 0 &&
+        qtdAcima > 0 &&
+        Math.abs(qtdAcima - essLoteInput / (concPct / 100)) < 0.5 &&
+        Math.abs(qtdAcima - essLoteInput) > 0.5;
+      volEssLote = legacyTotalNoVolume
+        ? essLoteInput
+        : qtdAcima > 0
+          ? qtdAcima
+          : essLoteInput;
+      if (volEssLote > 0) {
+        volLote = volEssLote / (concPct / 100);
+        volBaseLote = Math.max(0, volLote - volEssLote);
+      }
+    } else if (qtdAcima > 0) {
+      volLote = qtdAcima;
+      if (concPct > 0) {
+        volEssLote = volLote * (concPct / 100);
+        volBaseLote = Math.max(0, volLote - volEssLote);
+      }
+    } else if (essLoteInput > 0 && concPct > 0) {
+      volEssLote = essLoteInput;
+      volLote = essLoteInput / (concPct / 100);
+      volBaseLote = Math.max(0, volLote - volEssLote);
+    }
+
+    // Deduct essence
+    if (volEssLote > 0) {
+      const essKeyRaw = normalizarTexto(m.essenciaInsumoKey || '');
+      let targetEssKey: string | null = null;
+      if (essKeyRaw && accMap.has(essKeyRaw) && accMap.get(essKeyRaw)!.hasMeasurable) {
+        targetEssKey = essKeyRaw;
+      } else {
+        const essNomeNorm = normalizarTexto(m.essenciaNome || m.nome || '');
+        if (essNomeNorm) {
+          const foundEss = accList.find(
+            (x) =>
+              x.hasMeasurable &&
+              x.categoria === 'essencia' &&
+              (x.itemKey === essNomeNorm ||
+                normalizarTexto(limparNomeEssenciaSelect(x.nome)) === essNomeNorm)
+          );
+          if (foundEss) targetEssKey = foundEss.itemKey;
+        }
+      }
+      if (targetEssKey && accMap.has(targetEssKey)) {
+        const target = accMap.get(targetEssKey)!;
+        target.consumido += volEssLote;
+        target.movimentosCount += 1;
+      }
+    }
+
+    // Deduct base ingredients
+    if (volBaseLote > 0 && m.baseId) {
+      const linhas = extrairFormulaBaseMac(
+        m.baseId,
+        m.baseId === 'propria' ? m.ingredientesCustom : null
+      );
+      linhas.forEach((linha) => {
+        const qtyIng = volBaseLote * (linha.pct / 100);
+        if (qtyIng <= 0) return;
+        const baseAccKey = resolveBaseAccKey(linha.slug, linha.nome);
+        if (baseAccKey && accMap.has(baseAccKey)) {
+          const target = accMap.get(baseAccKey)!;
+          target.consumido += qtyIng;
+          target.movimentosCount += 1;
+        }
+      });
+    }
+
+    // Deduct bottles & packaging
+    const q30 = Math.max(0, parseInt(String(m.frascosLote?.['30'] || 0), 10) || 0);
+    const q50 = Math.max(0, parseInt(String(m.frascosLote?.['50'] || 0), 10) || 0);
+    const q100 = Math.max(0, parseInt(String(m.frascosLote?.['100'] || 0), 10) || 0);
+    const totalFrascos = q30 + q50 + q100;
+
+    ([
+      { tam: '30', qty: q30, slot: 'frasco30' },
+      { tam: '50', qty: q50, slot: 'frasco50' },
+      { tam: '100', qty: q100, slot: 'frasco100' },
+    ] as const).forEach(({ tam, qty, slot }) => {
+      if (qty <= 0) return;
+      const customKey = normalizarTexto(m.frascosCustom?.[tam] || '');
+      const res = resolverCustoEmbalagem(slot, cfg, indice, customKey);
+      const itemKey = res.itemInfo?.itemKey;
+      if (itemKey && accMap.has(itemKey)) {
+        const target = accMap.get(itemKey)!;
+        target.consumido += qty;
+        target.movimentosCount += 1;
+      }
+    });
+
+    if (totalFrascos > 0) {
+      (['caixa', 'etiqueta', 'sacola'] as const).forEach((slot) => {
+        const res = resolverCustoEmbalagem(slot, cfg, indice);
+        if (res.reg.modo !== 'manual' && res.itemInfo?.itemKey && accMap.has(res.itemInfo.itemKey)) {
+          const target = accMap.get(res.itemInfo.itemKey)!;
+          target.consumido += totalFrascos;
+          target.movimentosCount += 1;
+        }
+      });
+      extrasAtivosKeys.forEach((exKey) => {
+        if (accMap.has(exKey)) {
+          const target = accMap.get(exKey)!;
+          target.consumido += totalFrascos;
+          target.movimentosCount += 1;
+        }
+      });
+    }
+  });
+
+  // 3) Compute final summaries and alerts
+  const minMap = cfg.estoqueMinimos || {};
+  const adjMap = cfg.estoqueAjustes || {};
+
+  const itens: StockItemSummary[] = accList.map((entry) => {
+    const minimoPadrao = minimoPadraoEstoque(entry.categoria, entry.unidade);
+    const hasCustomMin = Object.prototype.hasOwnProperty.call(minMap, entry.itemKey);
+    const minimo = hasCustomMin ? Math.max(0, Number(minMap[entry.itemKey] || 0)) : minimoPadrao;
+    const ajusteManual = Number(adjMap[entry.itemKey] || 0);
+    const comprado = Number(entry.comprado.toFixed(2));
+    const consumido = Number(entry.consumido.toFixed(2));
+    const saldo = Number((comprado - consumido + ajusteManual).toFixed(2));
+    const baseTotal = Math.max(0, comprado + Math.max(0, ajusteManual));
+    const percentualRestante =
+      entry.hasMeasurable && baseTotal > 0
+        ? Math.max(0, Math.min(100, Math.round((Math.max(0, saldo) / baseTotal) * 100)))
+        : 0;
+
+    let status: StockItemStatus = 'ok';
+    if (!entry.hasMeasurable) {
+      status = 'sem-medida';
+    } else if (saldo <= 0.001) {
+      status = 'esgotado';
+    } else if (minimo > 0 && saldo <= minimo) {
+      status = 'baixo';
+    }
+
+    return {
+      itemKey: entry.itemKey,
+      nome: entry.nome,
+      categoria: entry.categoria,
+      unidade: entry.unidade,
+      comprado,
+      consumido,
+      ajusteManual,
+      saldo,
+      minimo,
+      minimoPadrao,
+      percentualRestante,
+      status,
+      ultimaCompraData: entry.ultimaCompraData,
+      ultimoFornecedor: entry.ultimoFornecedor,
+      ultimoLink: entry.ultimoLink,
+      ultimoWhatsapp: entry.ultimoWhatsapp,
+      ultimaCompra: entry.ultimaCompra,
+      movimentosCount: entry.movimentosCount,
+    };
+  });
+
+  const statusOrder: Record<StockItemStatus, number> = {
+    esgotado: 0,
+    baixo: 1,
+    ok: 2,
+    'sem-medida': 3,
+  };
+  itens.sort((a, b) => {
+    const sc = statusOrder[a.status] - statusOrder[b.status];
+    if (sc !== 0) return sc;
+    return a.nome.localeCompare(b.nome, 'pt-BR');
+  });
+
+  const okCount = itens.filter((i) => i.status === 'ok').length;
+  const baixoCount = itens.filter((i) => i.status === 'baixo').length;
+  const esgotadoCount = itens.filter((i) => i.status === 'esgotado').length;
+
+  return {
+    itens,
+    totalMonitorados: itens.filter((i) => i.status !== 'sem-medida').length,
+    okCount,
+    baixoCount,
+    esgotadoCount,
+    alertCount: baixoCount + esgotadoCount,
+  };
+}
+
+// =====================================================================
+// Feature 2: Preço de Venda Sugerido e Margem de Lucro
+// =====================================================================
+
+export function calcularPrecificacaoPerfume(
+  custoUnitario: number,
+  lucroDesejadoPct: number,
+  taxaVendaPct: number = 0
+): PricingBreakdown {
+  const custo = Math.max(0, Number(custoUnitario || 0));
+  const lucroPct = Math.max(0, Number(lucroDesejadoPct || 0));
+  const taxaPct = Math.max(0, Math.min(95, Number(taxaVendaPct || 0)));
+
+  const receitaLiquidaAlvo = custo * (1 + lucroPct / 100);
+  const divisorTaxa = Math.max(0.05, 1 - taxaPct / 100);
+  const precoSugerido = custo > 0 ? receitaLiquidaAlvo / divisorTaxa : 0;
+  const valorTaxa = precoSugerido * (taxaPct / 100);
+  const lucroLiquido = Math.max(0, precoSugerido - valorTaxa - custo);
+  const margemLiquidaPct = precoSugerido > 0 ? (lucroLiquido / precoSugerido) * 100 : 0;
+  const multiplicador = custo > 0 ? precoSugerido / custo : 0;
+
+  return {
+    custoUnitario: custo,
+    lucroDesejadoPct: lucroPct,
+    taxaVendaPct: taxaPct,
+    precoSugerido,
+    valorTaxa,
+    lucroLiquido,
+    margemLiquidaPct,
+    multiplicador,
+  };
+}
+
+// =====================================================================
+// Feature 4: Checkpoints Guiados do Diário de Maceração
+// =====================================================================
+
+export const MARCOS_DIARIO_MAC = [7, 15, 30, 45, 60] as const;
+
+export const ESTAGIOS_DIARIO_MAC = [
+  'Saída (Topo)',
+  'Corpo (Coração)',
+  'Fundo (Base)',
+  'Evolução Geral',
+  'Filtragem / Envase',
+] as const;
+
+export const ASPECTOS_DIARIO_MAC = [
+  'Límpido',
+  'Levemente Turvo',
+  'Turvo',
+  'Ponto Ideal',
+] as const;
+
+// =====================================================================
+// Feature 6: Lembrete no Calendário (.ics & Google Agenda)
+// =====================================================================
+
+function formatIcsDateCompact(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+function escapeIcsText(val: string): string {
+  return String(val || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
+function getMaceracaoCalendarData(m: MaceracaoRecord) {
+  const finalInfo = calcularDataFinalMac(m.dataInicio, m.diasTotais);
+  const startDate = finalInfo.date || new Date();
+  const nextDayDate = new Date(startDate.getTime() + 86400000);
+  const dtStart = formatIcsDateCompact(startDate);
+  const dtEnd = formatIcsDateCompact(nextDayDate);
+
+  const tituloPerfume = m.nome || m.essenciaNome || m.insp || m.numeroLote || 'Perfume';
+  const summary = `MaceraPro: ${tituloPerfume} pronto (${m.numeroLote || `${m.diasTotais}d`})`;
+  const detailsParts = [
+    `Lote: ${m.numeroLote || '—'}`,
+    `Inspirado em: ${m.insp || '—'}`,
+    m.casaEssencia ? `Casa: ${m.casaEssencia}` : '',
+    `Concentração: ${m.concentracao || '—'}%`,
+    `Base: ${m.baseNome || m.baseId || '—'}`,
+    `Início: ${formatPtBrDateUTC(m.dataInicio)} · Meta: ${m.diasTotais} dias (${finalInfo.formatted})`,
+  ].filter(Boolean);
+
+  return {
+    dtStart,
+    dtEnd,
+    summary,
+    detailsText: detailsParts.join('\n'),
+  };
+}
+
+export function gerarArquivoIcsMaceracao(m: MaceracaoRecord): string {
+  const { dtStart, dtEnd, summary, detailsText } = getMaceracaoCalendarData(m);
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const uid = `${(m.id || m.numeroLote || 'lote').replace(/[^a-zA-Z0-9_-]/g, '')}@macerapro.app`;
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//MaceraPro//Controle de Maceracao//PT',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${dtStart}`,
+    `DTEND;VALUE=DATE:${dtEnd}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `DESCRIPTION:${escapeIcsText(detailsText)}`,
+    'STATUS:CONFIRMED',
+    'BEGIN:VALARM',
+    'TRIGGER:PT9H',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(summary)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+export function gerarUrlGoogleAgendaMaceracao(m: MaceracaoRecord): string {
+  const { dtStart, dtEnd, summary, detailsText } = getMaceracaoCalendarData(m);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: summary,
+    dates: `${dtStart}/${dtEnd}`,
+    details: detailsText,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+

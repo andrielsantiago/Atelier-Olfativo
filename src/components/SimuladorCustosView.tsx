@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowRight, Calculator, Plus, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ArrowRight, Calculator, Plus, TrendingUp, X } from 'lucide-react';
 import { CurrencyInput } from './CurrencyInput';
 import {
   BASES_MAC,
   calcularCustoBaseMac,
   calcularCustoPerfumeCatalogo,
+  calcularPrecificacaoPerfume,
   calcularSimulacaoComFrascosCustom,
   combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
@@ -28,6 +29,7 @@ import {
 } from '../types/atelier';
 
 interface SimuladorCustosViewProps {
+  uid?: string;
   compras: InsumoCompra[];
   costConfig: CostProductionConfig;
   onGoToCustos: () => void;
@@ -41,12 +43,63 @@ interface CustomFrascoSimItem {
   manualCusto: number;
 }
 
+function loadPricingPrefs(storageKey: string): { lucro: string; taxa: string } {
+  if (typeof window === 'undefined') return { lucro: '100', taxa: '0' };
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return { lucro: '100', taxa: '0' };
+    const parsed = JSON.parse(raw);
+    return {
+      lucro: typeof parsed?.lucro === 'string' ? parsed.lucro : '100',
+      taxa: typeof parsed?.taxa === 'string' ? parsed.taxa : '0',
+    };
+  } catch {
+    return { lucro: '100', taxa: '0' };
+  }
+}
+
 export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
+  uid,
   compras,
   costConfig,
   onGoToCustos,
   onUseInNewMaceracao,
 }) => {
+  const pricingStorageKey = `macerapro_pricing_prefs_${uid || 'guest'}`;
+  const [lucroInput, setLucroInput] = useState<string>(
+    () => loadPricingPrefs(`macerapro_pricing_prefs_${uid || 'guest'}`).lucro
+  );
+  const [taxaInput, setTaxaInput] = useState<string>(
+    () => loadPricingPrefs(`macerapro_pricing_prefs_${uid || 'guest'}`).taxa
+  );
+
+  useEffect(() => {
+    const prefs = loadPricingPrefs(pricingStorageKey);
+    setLucroInput(prefs.lucro);
+    setTaxaInput(prefs.taxa);
+  }, [pricingStorageKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        pricingStorageKey,
+        JSON.stringify({ lucro: lucroInput, taxa: taxaInput })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [pricingStorageKey, lucroInput, taxaInput]);
+
+  const lucroDesejadoPct = useMemo(
+    () => Math.max(0, parseDecimalInput(lucroInput)),
+    [lucroInput]
+  );
+  const taxaVendaPct = useMemo(
+    () => Math.max(0, Math.min(95, parseDecimalInput(taxaInput))),
+    [taxaInput]
+  );
+
   const [baseId, setBaseId] = useState('turbo-nickson-v2');
   const [concentracao, setConcentracao] = useState('26');
   const [essenciaValorPago, setEssenciaValorPago] = useState(120);
@@ -770,78 +823,218 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
         </div>
       </div>
 
-      {/* Breakdown Cards per Size (Standard + Custom sorted ascending) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {envaseCompleto.cards.map((b) => (
-          <div
-            key={`${b.isCustom ? 'custom' : 'std'}-${b.tam}`}
-            className={`p-5 rounded-xl border bg-[#151515] space-y-3 ${
-              b.isCustom ? 'border-[#c9a227]/55' : 'border-[#333333]'
-            }`}
-          >
-            <div className="flex items-baseline justify-between border-b border-[#2a2a2a] pb-3">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227] font-semibold">
-                  {b.isCustom ? 'Frasco Personalizado' : 'Frasco Final'}
-                </p>
-                <h3 className="font-serif text-2xl font-bold text-[#f5d97a]">
-                  {formatVolumeMl(b.tam)} ml
-                </h3>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
-                  Custo total
-                </span>
-                <span className="font-mono text-2xl font-bold text-[#25D366] tabular-nums">
-                  {formatCurrency(b.total)}
-                </span>
-              </div>
-            </div>
+      {/* Pricing & Profit Controls */}
+      <section className="p-4 sm:p-5 rounded-xl border border-[#c9a227]/40 bg-[#151515] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-[#25D366]" />
+            <h2 className="font-serif text-xl font-bold text-[#f5d97a]">
+              Preço de Venda Sugerido &amp; Margem de Lucro
+            </h2>
+          </div>
+          <span className="text-[11px] font-mono text-[#aaaaaa]">
+            Taxa descontada por dentro (sem corroer o lucro)
+          </span>
+        </div>
 
-            <div className="space-y-1.5 text-xs font-mono tabular-nums">
-              <div className="flex justify-between text-[#bbbbbb]">
-                <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
-                <span>{formatCurrency(b.custoEss)}</span>
-              </div>
-              <div className="flex justify-between text-[#bbbbbb]">
-                <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
-                <span>{formatCurrency(b.custoBase)}</span>
-              </div>
-              {b.custoRateioSobra > 0 && (
-                <div className="flex justify-between text-[#ff9800]">
-                  <span>Rateio da sobra</span>
-                  <span>{formatCurrency(b.custoRateioSobra)}</span>
-                </div>
-              )}
-              <div className="flex justify-between font-bold text-[#f5d97a] pt-1.5 border-t border-[#2a2a2a]">
-                <span>Total líquido</span>
-                <span>{formatCurrency(b.custoLiquido)}</span>
-              </div>
-              <div className="flex justify-between text-[#bbbbbb] pt-1">
-                <span>Frasco {formatVolumeMl(b.tam)}ml</span>
-                <span>{formatCurrency(b.custoFrasco)}</span>
-              </div>
-              <div className="flex justify-between text-[#bbbbbb]">
-                <span>Caixa</span>
-                <span>{formatCurrency(b.custoCaixa)}</span>
-              </div>
-              <div className="flex justify-between text-[#bbbbbb]">
-                <span>Etiqueta</span>
-                <span>{formatCurrency(b.custoEtiqueta)}</span>
-              </div>
-              <div className="flex justify-between text-[#bbbbbb]">
-                <span>Sacola</span>
-                <span>{formatCurrency(b.custoSacola)}</span>
-              </div>
-              {b.extras.map((ex) => (
-                <div key={ex.itemKey} className="flex justify-between text-[#bbbbbb]">
-                  <span>{ex.nome}</span>
-                  <span>{formatCurrency(ex.custoUn)}</span>
-                </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
+              Lucro desejado sobre o custo (%)
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { val: '100', label: '2x (+100%)' },
+                { val: '150', label: '2,5x (+150%)' },
+                { val: '200', label: '3x (+200%)' },
+                { val: '300', label: '4x (+300%)' },
+              ].map((p) => (
+                <button
+                  key={p.val}
+                  type="button"
+                  onClick={() => setLucroInput(p.val)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl border font-mono text-xs font-semibold cursor-pointer transition-all ${
+                    lucroInput === p.val
+                      ? 'border-[#25D366] bg-[#25D366]/15 text-[#7ef3a8]'
+                      : 'border-[#3a3a3a] bg-[#111111] text-[#aaaaaa] hover:text-white'
+                  }`}
+                >
+                  {p.label}
+                </button>
               ))}
+              <div className="flex items-stretch w-28">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Percentual de lucro desejado"
+                  value={lucroInput}
+                  onChange={(e) => setLucroInput(sanitizeDecimalInput(e.target.value))}
+                  className="w-full min-w-0 px-2.5 py-2 rounded-l-lg border border-r-0 border-[#3a3a3a] bg-[#111111] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                />
+                <span className="px-2 rounded-r-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#c9a227] flex items-center">
+                  %
+                </span>
+              </div>
             </div>
           </div>
-        ))}
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold">
+              Taxa de pagamento / marketplace (%)
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { val: '0', label: '0% PIX' },
+                { val: '5', label: '5% Cartão' },
+                { val: '15', label: '15% Marketplace' },
+              ].map((t) => (
+                <button
+                  key={t.val}
+                  type="button"
+                  onClick={() => setTaxaInput(t.val)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl border font-mono text-xs font-semibold cursor-pointer transition-all ${
+                    taxaInput === t.val
+                      ? 'border-[#c9a227] bg-[#c9a227]/20 text-[#f5d97a]'
+                      : 'border-[#3a3a3a] bg-[#111111] text-[#aaaaaa] hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <div className="flex items-stretch w-24">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Percentual de taxa de venda"
+                  value={taxaInput}
+                  onChange={(e) => setTaxaInput(sanitizeDecimalInput(e.target.value))}
+                  className="w-full min-w-0 px-2.5 py-2 rounded-l-lg border border-r-0 border-[#3a3a3a] bg-[#111111] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                />
+                <span className="px-2 rounded-r-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#c9a227] flex items-center">
+                  %
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Breakdown Cards per Size (Standard + Custom sorted ascending) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {envaseCompleto.cards.map((b) => {
+          const pricing = calcularPrecificacaoPerfume(
+            b.total,
+            lucroDesejadoPct,
+            taxaVendaPct
+          );
+
+          return (
+            <div
+              key={`${b.isCustom ? 'custom' : 'std'}-${b.tam}`}
+              className={`p-5 rounded-xl border bg-[#151515] space-y-3 ${
+                b.isCustom ? 'border-[#c9a227]/55' : 'border-[#333333]'
+              }`}
+            >
+              <div className="flex items-baseline justify-between border-b border-[#2a2a2a] pb-3">
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227] font-semibold">
+                    {b.isCustom ? 'Frasco Personalizado' : 'Frasco Final'}
+                  </p>
+                  <h3 className="font-serif text-2xl font-bold text-[#f5d97a]">
+                    {formatVolumeMl(b.tam)} ml
+                  </h3>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase tracking-wider text-[#888888] block font-semibold">
+                    Custo total
+                  </span>
+                  <span className="font-mono text-2xl font-bold text-[#25D366] tabular-nums">
+                    {formatCurrency(b.total)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs font-mono tabular-nums">
+                <div className="flex justify-between text-[#bbbbbb]">
+                  <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
+                  <span>{formatCurrency(b.custoEss)}</span>
+                </div>
+                <div className="flex justify-between text-[#bbbbbb]">
+                  <span>Base ({formatVolumeMl(b.volBase)}ml)</span>
+                  <span>{formatCurrency(b.custoBase)}</span>
+                </div>
+                {b.custoRateioSobra > 0 && (
+                  <div className="flex justify-between text-[#ff9800]">
+                    <span>Rateio da sobra</span>
+                    <span>{formatCurrency(b.custoRateioSobra)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-bold text-[#f5d97a] pt-1.5 border-t border-[#2a2a2a]">
+                  <span>Total líquido</span>
+                  <span>{formatCurrency(b.custoLiquido)}</span>
+                </div>
+                <div className="flex justify-between text-[#bbbbbb] pt-1">
+                  <span>Frasco {formatVolumeMl(b.tam)}ml</span>
+                  <span>{formatCurrency(b.custoFrasco)}</span>
+                </div>
+                <div className="flex justify-between text-[#bbbbbb]">
+                  <span>Caixa</span>
+                  <span>{formatCurrency(b.custoCaixa)}</span>
+                </div>
+                <div className="flex justify-between text-[#bbbbbb]">
+                  <span>Etiqueta</span>
+                  <span>{formatCurrency(b.custoEtiqueta)}</span>
+                </div>
+                <div className="flex justify-between text-[#bbbbbb]">
+                  <span>Sacola</span>
+                  <span>{formatCurrency(b.custoSacola)}</span>
+                </div>
+                {b.extras.map((ex) => (
+                  <div key={ex.itemKey} className="flex justify-between text-[#bbbbbb]">
+                    <span>{ex.nome}</span>
+                    <span>{formatCurrency(ex.custoUn)}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Suggested Selling Price & Profit Block */}
+              <div className="p-3 rounded-xl border border-[#25D366]/40 bg-gradient-to-br from-[#25D366]/10 to-[#111111] space-y-1.5 text-xs font-mono tabular-nums">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-sans text-[11px] uppercase tracking-wider text-[#cccccc] font-semibold">
+                    Preço sugerido
+                  </span>
+                  <span className="font-serif text-xl font-bold text-[#f5d97a]">
+                    {formatCurrency(pricing.precoSugerido)}
+                  </span>
+                </div>
+                {pricing.taxaVendaPct > 0 && (
+                  <div className="flex justify-between text-[#ffb74d]">
+                    <span>Taxa ({pricing.taxaVendaPct.toFixed(1).replace('.0', '')}%)</span>
+                    <span>-{formatCurrency(pricing.valorTaxa)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#7ef3a8] font-bold">
+                  <span>Lucro líq./un</span>
+                  <span>+{formatCurrency(pricing.lucroLiquido)}</span>
+                </div>
+                <div className="flex justify-between text-[#aaaaaa] text-[11px]">
+                  <span>Margem líquida</span>
+                  <span>
+                    {pricing.margemLiquidaPct.toFixed(1).replace('.', ',')}% ({pricing.multiplicador.toFixed(2).replace('.', ',')}x)
+                  </span>
+                </div>
+                {b.qtd > 0 && (
+                  <div className="pt-1.5 mt-1 border-t border-[#25D366]/25 text-[11px] text-[#dddddd] flex flex-wrap items-center justify-between gap-1">
+                    <span>Lote ({b.qtd} un):</span>
+                    <span className="text-[#7ef3a8] font-bold">
+                      {formatCurrency(pricing.precoSugerido * b.qtd)} (lucro {formatCurrency(pricing.lucroLiquido * b.qtd)})
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Calendar,
   CheckCircle2,
   Copy,
   Edit3,
@@ -10,13 +11,19 @@ import {
   RefreshCw,
   RotateCcw,
   Share2,
+  Tag,
   Trash2,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import {
+  ASPECTOS_DIARIO_MAC,
+  ESTAGIOS_DIARIO_MAC,
+  MARCOS_DIARIO_MAC,
   calcularCustoPerfumeCatalogo,
   calcularDataFinalMac,
   calcularDiasMac,
+  calcularPrecificacaoPerfume,
   construirIndiceItensInsumo,
   formatCurrency,
   formatMlCost,
@@ -24,8 +31,12 @@ import {
   formatTitleCase,
   formatVolumeMl,
   fraseSituacaoMac,
+  gerarArquivoIcsMaceracao,
   gerarTextoFichaMac,
+  gerarUrlGoogleAgendaMaceracao,
+  parseDecimalInput,
   safeExternalUrl,
+  sanitizeDecimalInput,
 } from '../lib/costEngine';
 import { onTitleCaseChange } from '../lib/titleCaseInput';
 import { notifyAppToast } from '../lib/toastBus';
@@ -56,6 +67,7 @@ interface MaceracaoFichaModalProps {
   onEdit: (record: MaceracaoRecord) => void;
   onDuplicate: (record: MaceracaoRecord) => void;
   onPreviewShared?: (shareToken: string) => void;
+  onOpenEtiqueta?: (record: MaceracaoRecord) => void;
 }
 
 function formatFichaActionError(err: unknown, fallback: string): string {
@@ -73,6 +85,21 @@ function formatFichaActionError(err: unknown, fallback: string): string {
   return raw || fallback;
 }
 
+function loadPricingPrefs(storageKey: string): { lucro: string; taxa: string } {
+  if (typeof window === 'undefined') return { lucro: '100', taxa: '0' };
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return { lucro: '100', taxa: '0' };
+    const parsed = JSON.parse(raw);
+    return {
+      lucro: typeof parsed?.lucro === 'string' ? parsed.lucro : '100',
+      taxa: typeof parsed?.taxa === 'string' ? parsed.taxa : '0',
+    };
+  } catch {
+    return { lucro: '100', taxa: '0' };
+  }
+}
+
 export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   record,
   uid,
@@ -83,9 +110,13 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   onEdit,
   onDuplicate,
   onPreviewShared,
+  onOpenEtiqueta,
 }) => {
   const [diarioTitulo, setDiarioTitulo] = useState('');
   const [diarioTexto, setDiarioTexto] = useState('');
+  const [diarioMarcoDias, setDiarioMarcoDias] = useState<number | undefined>(undefined);
+  const [diarioEstagio, setDiarioEstagio] = useState('');
+  const [diarioAspecto, setDiarioAspecto] = useState('');
   const [savingDiario, setSavingDiario] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
@@ -94,6 +125,41 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
   const [confirmDeleteEntryIdx, setConfirmDeleteEntryIdx] = useState<number | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const pricingStorageKey = `macerapro_pricing_prefs_${uid || 'guest'}`;
+  const [lucroInput, setLucroInput] = useState<string>(
+    () => loadPricingPrefs(`macerapro_pricing_prefs_${uid || 'guest'}`).lucro
+  );
+  const [taxaInput, setTaxaInput] = useState<string>(
+    () => loadPricingPrefs(`macerapro_pricing_prefs_${uid || 'guest'}`).taxa
+  );
+
+  useEffect(() => {
+    const prefs = loadPricingPrefs(pricingStorageKey);
+    setLucroInput(prefs.lucro);
+    setTaxaInput(prefs.taxa);
+  }, [pricingStorageKey]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        pricingStorageKey,
+        JSON.stringify({ lucro: lucroInput, taxa: taxaInput })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [pricingStorageKey, lucroInput, taxaInput]);
+
+  const lucroDesejadoPct = useMemo(
+    () => Math.max(0, parseDecimalInput(lucroInput)),
+    [lucroInput]
+  );
+  const taxaVendaPct = useMemo(
+    () => Math.max(0, Math.min(95, parseDecimalInput(taxaInput))),
+    [taxaInput]
+  );
 
   const indice = useMemo(
     () => construirIndiceItensInsumo(compras, costConfig),
@@ -142,17 +208,38 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
     }
   };
 
+  const handleDownloadIcs = () => {
+    const ics = gerarArquivoIcsMaceracao(record);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (record.numeroLote || record.nome || record.insp || 'maceracao')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-');
+    a.download = `lembrete-${safeName}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    notifyAppToast('Lembrete de calendário (.ics) baixado!');
+  };
+
   const handleAddDiario = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!diarioTexto.trim()) return;
     setActionError(null);
     setSavingDiario(true);
     const tituloFinal =
-      formatTitleCase(diarioTitulo) || `Dia ${calc.decorridos} de Maceração`;
+      formatTitleCase(diarioTitulo) ||
+      (diarioMarcoDias ? `Checkpoint ${diarioMarcoDias}d` : `Dia ${calc.decorridos} de Maceração`);
     const newEntry: DiarioMacEntry = {
       titulo: tituloFinal,
       texto: formatTitleCase(diarioTexto),
       data: new Date().toISOString(),
+      ...(typeof diarioMarcoDias === 'number' ? { marcoDias: diarioMarcoDias } : {}),
+      ...(diarioEstagio ? { estagio: diarioEstagio } : {}),
+      ...(diarioAspecto ? { aspecto: diarioAspecto } : {}),
     };
     try {
       await updateMaceracaoDiario(
@@ -163,6 +250,9 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
       );
       setDiarioTitulo('');
       setDiarioTexto('');
+      setDiarioMarcoDias(undefined);
+      setDiarioEstagio('');
+      setDiarioAspecto('');
       notifyAppToast('Anotação salva no diário com sucesso!');
     } catch (err: unknown) {
       setActionError(
@@ -356,6 +446,30 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 style={{ width: `${record.arquivadoHistorico ? 100 : calc.pct}%` }}
               />
             </div>
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#222222]">
+              <span className="text-[11px] text-[#999999]">
+                Agendar aviso da data final no celular:
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="px-3 py-1.5 rounded-lg border border-[#c9a227]/55 bg-[#c9a227]/12 text-[11px] font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  Baixar .ics
+                </button>
+                <a
+                  href={gerarUrlGoogleAgendaMaceracao(record)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg border border-[#4a90e2]/55 bg-[#4a90e2]/12 text-[11px] font-semibold text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Google Agenda
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* Share & Revoke Block */}
@@ -398,7 +512,7 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(
-                      `Confira a ficha técnica de "${record.insp}" na Bancada Olfativa: ${shareUrl}`
+                      `Confira a ficha técnica de "${record.insp}" no MaceraPro: ${shareUrl}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -523,14 +637,40 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
           {custoRes && (
             <div className="p-4 rounded-xl border border-[#2c2c2c] bg-[#111111] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold">
-                  Custo Detalhado por Frasco
-                </p>
-                {custoRes.sobraRateadaAtiva && (
-                  <span className="text-[11px] font-mono text-[#25D366]">
-                    Sobra de {formatVolumeMl(custoRes.sobraMl)}ml rateada nos frascos
-                  </span>
-                )}
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.12em] text-[#c9a227] font-bold">
+                    Custo Detalhado &amp; Preço Sugerido por Frasco
+                  </p>
+                  {custoRes.sobraRateadaAtiva && (
+                    <span className="text-[11px] font-mono text-[#25D366] block mt-0.5">
+                      Sobra de {formatVolumeMl(custoRes.sobraMl)}ml rateada nos frascos
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <label className="inline-flex items-center gap-1.5 text-[#bbbbbb]">
+                    <TrendingUp className="w-3.5 h-3.5 text-[#25D366]" />
+                    <span>Lucro %</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={lucroInput}
+                      onChange={(e) => setLucroInput(sanitizeDecimalInput(e.target.value))}
+                      className="w-16 px-2 py-1 rounded-lg border border-[#3a3a3a] bg-[#0b0b0b] text-white font-mono text-xs text-right"
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[#bbbbbb]">
+                    <span>Taxa %</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={taxaInput}
+                      onChange={(e) => setTaxaInput(sanitizeDecimalInput(e.target.value))}
+                      className="w-14 px-2 py-1 rounded-lg border border-[#3a3a3a] bg-[#0b0b0b] text-white font-mono text-xs text-right"
+                    />
+                  </label>
+                </div>
               </div>
 
               {tams.length === 0 ? (
@@ -542,6 +682,11 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                   {tams.map((tam) => {
                     const b = custoRes.tamanhos[tam];
                     const qtd = record.frascosLote?.[String(tam) as '30' | '50' | '100'] || 0;
+                    const pricing = calcularPrecificacaoPerfume(
+                      b.total,
+                      lucroDesejadoPct,
+                      taxaVendaPct
+                    );
                     return (
                       <div
                         key={tam}
@@ -551,11 +696,11 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                           <span className="font-bold text-[#f5d97a]">
                             {tam}ml {qtd > 0 ? `(${qtd} un)` : ''}
                           </span>
-                          <span className="font-serif text-base font-bold text-[#25D366]">
+                          <span className="font-serif text-base font-bold text-[#25D366] tabular-nums">
                             {formatCurrency(b.total)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#aaaaaa] space-y-0.5 font-mono">
+                        <div className="text-[11px] text-[#aaaaaa] space-y-0.5 font-mono tabular-nums">
                           <div className="flex justify-between">
                             <span>Essência ({formatVolumeMl(b.volEss)}ml)</span>
                             <span>{formatCurrency(b.custoEss)}</span>
@@ -575,6 +720,19 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
                             <span>{formatCurrency(b.custoEmbalagem)}</span>
                           </div>
                         </div>
+
+                        {b.total > 0 && (
+                          <div className="pt-1.5 mt-1 border-t border-[#262626] space-y-0.5 text-[11px] font-mono tabular-nums">
+                            <div className="flex justify-between text-[#f5d97a] font-bold">
+                              <span>Preço sugerido</span>
+                              <span>{formatCurrency(pricing.precoSugerido)}</span>
+                            </div>
+                            <div className="flex justify-between text-[#25D366]">
+                              <span>Lucro líq. ({pricing.margemLiquidaPct.toFixed(0)}%)</span>
+                              <span>+{formatCurrency(pricing.lucroLiquido)}</span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -630,14 +788,91 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               Diário de Maceração ({(record.diario || []).length})
             </h3>
 
-            <form onSubmit={handleAddDiario} className="space-y-2">
+            <form onSubmit={handleAddDiario} className="space-y-3">
+              {/* Guided Checkpoints */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#999999] mr-1">
+                    Marco:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiarioMarcoDias(undefined);
+                      if (/^Checkpoint \d+d$/i.test(diarioTitulo.trim())) {
+                        setDiarioTitulo('');
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                      diarioMarcoDias === undefined
+                        ? 'border-[#c9a227] bg-[#c9a227]/20 text-[#f5d97a]'
+                        : 'border-[#333333] bg-[#0b0b0b] text-[#999999] hover:text-white'
+                    }`}
+                  >
+                    Livre
+                  </button>
+                  {MARCOS_DIARIO_MAC.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        setDiarioMarcoDias(d);
+                        if (!diarioTitulo.trim() || /^Checkpoint \d+d$/i.test(diarioTitulo.trim())) {
+                          setDiarioTitulo(`Checkpoint ${d}d`);
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition-colors ${
+                        diarioMarcoDias === d
+                          ? 'border-[#c9a227] bg-[#c9a227] text-[#0d0d0d]'
+                          : 'border-[#333333] bg-[#0b0b0b] text-[#cccccc] hover:border-[#c9a227]/60'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={diarioEstagio}
+                    onChange={(e) => setDiarioEstagio(e.target.value)}
+                    aria-label="Estágio olfativo"
+                    className="px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0b0b0b] text-xs text-white"
+                  >
+                    <option value="">Estágio olfativo (opcional)</option>
+                    {ESTAGIOS_DIARIO_MAC.map((est) => (
+                      <option key={est} value={est}>
+                        {est}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={diarioAspecto}
+                    onChange={(e) => setDiarioAspecto(e.target.value)}
+                    aria-label="Aspecto visual"
+                    className="px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0b0b0b] text-xs text-white"
+                  >
+                    <option value="">Aspecto visual (opcional)</option>
+                    {ASPECTOS_DIARIO_MAC.map((asp) => (
+                      <option key={asp} value={asp}>
+                        {asp}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input
                   type="text"
                   autoCapitalize="words"
                   value={diarioTitulo}
                   onChange={(e) => onTitleCaseChange(e, setDiarioTitulo)}
-                  placeholder={`Dia ${calc.decorridos} de maceração`}
+                  placeholder={
+                    diarioMarcoDias
+                      ? `Checkpoint ${diarioMarcoDias}d`
+                      : `Dia ${calc.decorridos} de maceração`
+                  }
                   className="sm:col-span-4 px-3 py-2.5 rounded-lg border border-[#3a3a3a] text-xs bg-[#0b0b0b] text-white"
                 />
                 <input
@@ -665,50 +900,65 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               </p>
             ) : (
               <div className="space-y-2">
-                {(record.diario || []).map((entry, idx) => (
-                  <div
-                    key={`${entry.data}_${idx}`}
-                    className="p-3 rounded-lg border border-[#2a2a2a] bg-[#0b0b0b] flex items-start justify-between gap-3"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-[#f5d97a]">
-                        {entry.titulo}{' '}
-                        <span className="font-mono font-normal text-[#888888] ml-1">
-                          {formatPtBrDateUTC(entry.data)}
-                        </span>
-                      </p>
-                      <p className="text-xs text-[#cccccc]">{entry.texto}</p>
-                    </div>
-                    {confirmDeleteEntryIdx === idx ? (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDiario(idx)}
-                          disabled={savingDiario}
-                          className="px-2 py-1 rounded bg-[#c94a4a] text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          Excluir
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteEntryIdx(null)}
-                          className="px-2 py-1 rounded border border-[#444444] text-[#cccccc] text-[11px] cursor-pointer"
-                        >
-                          Cancelar
-                        </button>
+                {(record.diario || []).map((entry, idx) => {
+                  const metaLine = [
+                    typeof entry.marcoDias === 'number' ? `Marco ${entry.marcoDias}d` : '',
+                    entry.estagio || '',
+                    entry.aspecto || '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <div
+                      key={`${entry.data}_${idx}`}
+                      className="p-3 rounded-lg border border-[#2a2a2a] bg-[#0b0b0b] flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-[#f5d97a]">
+                          {entry.titulo}{' '}
+                          <span className="font-mono font-normal text-[#888888] ml-1">
+                            {formatPtBrDateUTC(entry.data)}
+                          </span>
+                        </p>
+                        {metaLine && (
+                          <p className="text-[11px] font-mono text-[#c9a227]">
+                            {metaLine}
+                          </p>
+                        )}
+                        <p className="text-xs text-[#cccccc]">{entry.texto}</p>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteEntryIdx(idx)}
-                        className="p-1 text-[#777777] hover:text-[#ff6b6b] cursor-pointer"
-                        aria-label="Excluir anotação"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                      {confirmDeleteEntryIdx === idx ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDiario(idx)}
+                            disabled={savingDiario}
+                            className="px-2 py-1 rounded bg-[#c94a4a] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Excluir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteEntryIdx(null)}
+                            className="px-2 py-1 rounded border border-[#444444] text-[#cccccc] text-[11px] cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteEntryIdx(idx)}
+                          className="p-1 text-[#777777] hover:text-[#ff6b6b] cursor-pointer"
+                          aria-label="Excluir anotação"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -725,6 +975,19 @@ export const MaceracaoFichaModal: React.FC<MaceracaoFichaModalProps> = ({
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'Ficha Copiada!' : 'Copiar Ficha'}
             </button>
+            {onOpenEtiqueta && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenEtiqueta(record);
+                }}
+                className="px-3.5 py-2 min-h-[38px] rounded-xl border border-[#c9a227]/65 bg-[#c9a227]/12 text-xs font-semibold text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                Etiqueta
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

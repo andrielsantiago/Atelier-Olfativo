@@ -4,6 +4,8 @@ import {
   calcularCustoPerfumeCatalogo,
   calcularDataFinalMac,
   calcularDiasMac,
+  calcularEstoqueInsumos,
+  calcularPrecificacaoPerfume,
   calcularSimulacaoComFrascosCustom,
   combinarQuantidadeUnidade,
   construirIndiceItensInsumo,
@@ -13,8 +15,10 @@ import {
   extrairNumeroEUnidade,
   formatTitleCase,
   formatUnitCost,
+  gerarArquivoIcsMaceracao,
   gerarCsvInsumos,
   gerarProximoNumeroLoteMac,
+  gerarUrlGoogleAgendaMaceracao,
   listarEmbalagensExtrasInsumos,
   listarEssenciasInsumos,
   parseQuantidadeInsumo,
@@ -556,3 +560,168 @@ describe('quantity unit helpers (ml, g, un)', () => {
     expect(formatUnitCost(8, 'un')).toContain('/un');
   });
 });
+
+describe('calcularEstoqueInsumos', () => {
+  it('deducts essence, base ingredients, bottles, and packaging and respects manual adjustments & thresholds', () => {
+    const compras: InsumoCompra[] = [
+      ...sampleCompras(),
+      {
+        id: 'cmp_ess_stock',
+        fornecedor: 'Casa Paris',
+        dataCompra: '2026-10-10',
+        link: '',
+        itens: [
+          {
+            nome: 'Essência Bleu Luxe',
+            categoria: 'essencia',
+            quantidade: '100ml',
+            valor: 150,
+          },
+        ],
+        frete: 0,
+        desconto: 0,
+        subtotalItens: 150,
+        valor: 150,
+        formaPagamento: 'pix',
+        cartaoBanco: '',
+        cartaoModalidade: '',
+        parcelas: 1,
+        nome: 'Essência Bleu Luxe',
+        categoria: 'essencia',
+        quantidade: '100ml',
+        obs: '',
+        createdAt: '2026-10-10T10:00:00.000Z',
+        updatedAt: '2026-10-10T10:00:00.000Z',
+      },
+    ];
+
+    const cfg = criarConfigCustosPadrao();
+    cfg.estoqueMinimos = {
+      'essencia bleu luxe': 15,
+    };
+    cfg.estoqueAjustes = {
+      'frasco 50ml luxo': 2, // 10 purchased + 2 manual = 12 available before batch
+    };
+
+    const mac: MaceracaoRecord = {
+      id: 'mac_1',
+      numeroLote: 'LOTE-001',
+      nome: 'Bleu',
+      insp: 'Bleu de Chanel',
+      genero: 'masculino',
+      manipulado: 'volume',
+      concentracao: '25',
+      essenciaNome: 'Essência Bleu Luxe',
+      essenciaInsumoKey: 'essencia bleu luxe',
+      essenciaModoCusto: 'auto',
+      essenciaCustoMl: 1.5,
+      casaEssencia: 'Casa Paris',
+      tipoOnde: 'site',
+      linkSite: '',
+      nomeVendedor: '',
+      whatsappVendedor: '',
+      baseId: 'clean-nickson',
+      baseNome: 'Base Clean-Nickson',
+      baseDetalhes: '93% Álcool 96 GL\n5% Água Deionizada\n2% Propanediol (Propilenoglicol)',
+      ingredientesCustom: null,
+      volumeLote: '90',
+      modoCalculoLote: 'essencia', // 90ml essence @ 25% -> 360ml total -> 270ml base
+      essenciaLoteMl: 90,
+      frascosCustom: { '30': '', '50': '', '100': '' },
+      frascosLote: { '30': 0, '50': 12, '100': 0 }, // uses 12 bottles of 50ml
+      absorverSobraCusto: false,
+      tamanhosCatalogo: [50],
+      dataInicio: '2026-10-12',
+      diasTotais: 30,
+      notasOlfativas: [],
+      notaSimilaridade: 0,
+      notaProjecao: 0,
+      notaFixacao: 0,
+      notaMedia: 0,
+      feedback: '',
+      diario: [],
+      arquivadoHistorico: false,
+      arquivadoEm: null,
+      diasMaceradosFinal: null,
+      resultado: '',
+      createdAt: '2026-10-12T10:00:00.000Z',
+      updatedAt: '2026-10-12T10:00:00.000Z',
+    };
+
+    const stock = calcularEstoqueInsumos(compras, [mac], cfg);
+
+    const ess = stock.itens.find((i) => i.itemKey === 'essencia bleu luxe')!;
+    expect(ess.comprado).toBe(100);
+    expect(ess.consumido).toBe(90);
+    expect(ess.saldo).toBe(10); // <= 15 custom min -> baixo
+    expect(ess.status).toBe('baixo');
+
+    const alcool = stock.itens.find((i) => i.itemKey === 'alcool 96 gl')!;
+    // 270ml base * 93% = 251.1ml consumed from 1000ml -> 748.9ml left -> ok
+    expect(alcool.consumido).toBeCloseTo(251.1, 2);
+    expect(alcool.saldo).toBeCloseTo(748.9, 2);
+    expect(alcool.status).toBe('ok');
+
+    const frasco50 = stock.itens.find((i) => i.itemKey === 'frasco 50ml luxo')!;
+    expect(frasco50.comprado).toBe(10);
+    expect(frasco50.ajusteManual).toBe(2);
+    expect(frasco50.consumido).toBe(12);
+    expect(frasco50.saldo).toBe(0);
+    expect(frasco50.status).toBe('esgotado');
+
+    expect(stock.baixoCount).toBeGreaterThanOrEqual(1);
+    expect(stock.esgotadoCount).toBeGreaterThanOrEqual(1);
+    expect(stock.alertCount).toBe(stock.baixoCount + stock.esgotadoCount);
+  });
+});
+
+describe('calcularPrecificacaoPerfume', () => {
+  it('computes suggested retail price covering both desired profit % and payment/marketplace fee %', () => {
+    // Cost R$50, desired profit 100% (net target R$100), fee 0% -> R$100 price, R$50 net profit, 50% net margin
+    const pix = calcularPrecificacaoPerfume(50, 100, 0);
+    expect(pix.precoSugerido).toBeCloseTo(100, 4);
+    expect(pix.valorTaxa).toBeCloseTo(0, 4);
+    expect(pix.lucroLiquido).toBeCloseTo(50, 4);
+    expect(pix.margemLiquidaPct).toBeCloseTo(50, 4);
+    expect(pix.multiplicador).toBeCloseTo(2, 4);
+
+    // Cost R$40, desired profit 100% (net target R$80), fee 20% -> R$80 / 0.8 = R$100 price, R$20 fee, R$40 net profit
+    const mkt = calcularPrecificacaoPerfume(40, 100, 20);
+    expect(mkt.precoSugerido).toBeCloseTo(100, 4);
+    expect(mkt.valorTaxa).toBeCloseTo(20, 4);
+    expect(mkt.lucroLiquido).toBeCloseTo(40, 4);
+    expect(mkt.margemLiquidaPct).toBeCloseTo(40, 4);
+  });
+});
+
+describe('calendar reminder generators (.ics and Google Agenda)', () => {
+  it('builds valid RFC 5545 VCALENDAR/VEVENT/VALARM and Google Calendar render URL', () => {
+    const mac = {
+      id: 'mac_cal',
+      numeroLote: 'LOTE-007',
+      nome: 'Oud Imperial',
+      insp: 'Oud Wood',
+      concentracao: '25',
+      casaEssencia: 'Casa Paris',
+      baseNome: 'Base Clean-Nickson',
+      baseId: 'clean-nickson',
+      dataInicio: '2026-10-01',
+      diasTotais: 30,
+    } as MaceracaoRecord;
+
+    const ics = gerarArquivoIcsMaceracao(mac);
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261031');
+    expect(ics).toContain('DTEND;VALUE=DATE:20261101');
+    expect(ics).toContain('SUMMARY:MaceraPro: Oud Imperial pronto (LOTE-007)');
+    expect(ics).toContain('BEGIN:VALARM');
+    expect(ics).toContain('END:VCALENDAR');
+
+    const gUrl = gerarUrlGoogleAgendaMaceracao(mac);
+    expect(gUrl).toContain('https://calendar.google.com/calendar/render?');
+    expect(gUrl).toContain('dates=20261031%2F20261101');
+    expect(gUrl).toContain('Oud+Imperial');
+  });
+});
+

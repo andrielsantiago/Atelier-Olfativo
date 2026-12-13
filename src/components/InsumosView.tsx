@@ -1,17 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Boxes,
   Check,
+  CheckCircle2,
   Download,
   Edit3,
   ExternalLink,
-  Eye,
-  EyeOff,
   Plus,
   Receipt,
   Repeat,
   Search,
   Sliders,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import { CurrencyInput } from './CurrencyInput';
 import {
@@ -19,12 +21,14 @@ import {
   CATEGORIAS_INSUMO,
   EMBALAGENS_PADRAO_SLOTS,
   calcularCustoBaseMac,
+  calcularEstoqueInsumos,
   calcularTotaisCompra,
   construirIndiceItensInsumo,
   formatCurrency,
   formatMlCost,
   formatPtBrDateUTC,
   formatUnitCost,
+  formatVolumeMl,
   garantirConfigCustos,
   gerarCsvInsumos,
   infoCategoriaInsumo,
@@ -32,11 +36,13 @@ import {
   listarTodosIngredientesBaseConhecidos,
   normalizarTexto,
   parseDateUTC,
+  parseDecimalInput,
   parseQuantidadeInsumo,
   resolverCustoEmbalagem,
   resolverCustoEmbalagemExtra,
   resolverCustoIngredienteBase,
   safeExternalUrl,
+  sanitizeDecimalInput,
   textoPagamentoCompra,
 } from '../lib/costEngine';
 import { onTitleCaseChange } from '../lib/titleCaseInput';
@@ -47,6 +53,7 @@ import {
   InsumoCategoriaId,
   InsumoCompra,
   MaceracaoRecord,
+  StockItemSummary,
 } from '../types/atelier';
 
 interface InsumosViewProps {
@@ -55,16 +62,15 @@ interface InsumosViewProps {
   costConfig: CostProductionConfig;
   maceracoes: MaceracaoRecord[];
   loading: boolean;
-  activeSubTab: 'compras' | 'custos';
-  mostrarValores: boolean;
-  onToggleMostrarValores: () => void;
-  onChangeSubTab: (tab: 'compras' | 'custos') => void;
+  activeSubTab: 'compras' | 'estoque' | 'custos';
+  onChangeSubTab: (tab: 'compras' | 'estoque' | 'custos') => void;
   onNewCompra: () => void;
   onEditCompra: (c: InsumoCompra) => void;
   onRepeatCompra: (c: InsumoCompra) => void;
 }
 
 type PeriodoFiltro = 'todos' | 'mes' | '30d' | '90d' | 'ano';
+type StockFilter = 'todos' | 'alertas' | InsumoCategoriaId;
 
 export const InsumosView: React.FC<InsumosViewProps> = ({
   uid,
@@ -73,8 +79,6 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   maceracoes,
   loading,
   activeSubTab,
-  mostrarValores,
-  onToggleMostrarValores,
   onChangeSubTab,
   onNewCompra,
   onEditCompra,
@@ -88,6 +92,14 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const [stockFilter, setStockFilter] = useState<StockFilter>('todos');
+  const [stockSearch, setStockSearch] = useState('');
+  const [editingStockKey, setEditingStockKey] = useState<string | null>(null);
+  const [stockMinInput, setStockMinInput] = useState('');
+  const [stockAdjSign, setStockAdjSign] = useState<'+' | '-'>('+');
+  const [stockAdjMagInput, setStockAdjMagInput] = useState('0');
+  const [savingStock, setSavingStock] = useState(false);
 
   const [draftConfig, setDraftConfig] = useState<CostProductionConfig>(() =>
     garantirConfigCustos(costConfig)
@@ -189,7 +201,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bancada-insumos-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `macerapro-insumos-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -284,6 +296,70 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     }
   };
 
+  const stockSummary = useMemo(
+    () => calcularEstoqueInsumos(compras, maceracoes, draftConfig),
+    [compras, maceracoes, draftConfig]
+  );
+
+  const stockFilteredItens = useMemo(() => {
+    const q = normalizarTexto(stockSearch);
+    return stockSummary.itens.filter((item) => {
+      if (stockFilter === 'alertas') {
+        if (item.status !== 'baixo' && item.status !== 'esgotado') return false;
+      } else if (stockFilter !== 'todos') {
+        if (item.categoria !== stockFilter) return false;
+      }
+      if (!q) return true;
+      const hay = normalizarTexto(
+        `${item.nome} ${item.ultimoFornecedor} ${infoCategoriaInsumo(item.categoria).curto}`
+      );
+      return hay.includes(q);
+    });
+  }, [stockSummary.itens, stockFilter, stockSearch]);
+
+  const handleOpenStockEdit = (item: StockItemSummary) => {
+    setEditingStockKey(item.itemKey);
+    setStockMinInput(String(item.minimo).replace('.', ','));
+    setStockAdjSign(item.ajusteManual < 0 ? '-' : '+');
+    setStockAdjMagInput(String(Math.abs(item.ajusteManual)).replace('.', ','));
+  };
+
+  const handleSaveStockItem = async (item: StockItemSummary) => {
+    setSavingStock(true);
+    setActionError(null);
+    const minVal = Math.max(0, Number(parseDecimalInput(stockMinInput).toFixed(2)));
+    const adjMag = Math.max(0, Number(parseDecimalInput(stockAdjMagInput).toFixed(2)));
+    const adjVal = stockAdjSign === '-' ? -adjMag : adjMag;
+
+    const nextMinimos = { ...(draftConfig.estoqueMinimos || {}) };
+    nextMinimos[item.itemKey] = minVal;
+
+    const nextAjustes = { ...(draftConfig.estoqueAjustes || {}) };
+    if (Math.abs(adjVal) < 0.001) {
+      delete nextAjustes[item.itemKey];
+    } else {
+      nextAjustes[item.itemKey] = adjVal;
+    }
+
+    const nextConfig: CostProductionConfig = {
+      ...draftConfig,
+      estoqueMinimos: nextMinimos,
+      estoqueAjustes: nextAjustes,
+    };
+
+    try {
+      await saveCostConfig(uid, nextConfig);
+      setDraftConfig(nextConfig);
+      setDirtyConfig(false);
+      setEditingStockKey(null);
+      notifyAppToast('Ajuste de estoque salvo com sucesso!');
+    } catch (err: any) {
+      setActionError(err?.message || 'Não foi possível salvar ajuste de estoque.');
+    } finally {
+      setSavingStock(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -296,39 +372,14 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
             Insumos & Custos
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleMostrarValores}
-            aria-label={
-              mostrarValores ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
-            }
-            title={
-              mostrarValores ? 'Ocultar valores gastos' : 'Mostrar valores gastos'
-            }
-            className="px-3.5 py-2.5 rounded-xl border border-[#c9a227]/45 bg-[#151515] text-[#f5d97a] hover:border-[#c9a227] hover:bg-[#c9a227]/12 text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {mostrarValores ? (
-              <>
-                <EyeOff className="w-4 h-4" />
-                <span>Ocultar valores</span>
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4" />
-                <span>Mostrar valores</span>
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={onNewCompra}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Nova Compra
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onNewCompra}
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 inline-flex items-center gap-2 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Nova Compra
+        </button>
       </div>
 
       {/* Sub-tabs */}
@@ -344,6 +395,23 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         >
           <Receipt className="w-3.5 h-3.5" />
           Compras & Gastos ({compras.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeSubTab('estoque')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 ${
+            activeSubTab === 'estoque'
+              ? 'border-[#c9a227] bg-[#c9a227]/15 text-[#f5d97a] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+              : 'border-[#333333] bg-[#151515] text-[#aaaaaa] hover:text-white'
+          }`}
+        >
+          <Boxes className="w-3.5 h-3.5" />
+          <span>Estoque & Reposição</span>
+          {stockSummary.alertCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-md bg-[#ff9800] text-[#0d0d0d] text-[10px] font-bold tabular-nums">
+              {stockSummary.alertCount}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -375,9 +443,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 Investido no período
               </p>
               <p className="font-serif text-3xl font-bold text-[#25D366] tabular-nums mt-1">
-                {mostrarValores
-                  ? formatCurrency(subtotaisPorCategoria.geral)
-                  : 'R$ •••••'}
+                {formatCurrency(subtotaisPorCategoria.geral)}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
@@ -393,13 +459,11 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 Ticket médio
               </p>
               <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
-                {mostrarValores
-                  ? comprasNoPeriodo.length > 0
-                    ? formatCurrency(
-                        subtotaisPorCategoria.geral / comprasNoPeriodo.length
-                      )
-                    : formatCurrency(0)
-                  : 'R$ •••••'}
+                {comprasNoPeriodo.length > 0
+                  ? formatCurrency(
+                      subtotaisPorCategoria.geral / comprasNoPeriodo.length
+                    )
+                  : formatCurrency(0)}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-[#333333] bg-[#151515]">
@@ -475,10 +539,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                 }`}
               >
-                Todas ·{' '}
-                {mostrarValores
-                  ? formatCurrency(subtotaisPorCategoria.geral)
-                  : 'R$ •••••'}
+                Todas · {formatCurrency(subtotaisPorCategoria.geral)}
               </button>
               {CATEGORIAS_INSUMO.map((cat) => {
                 const sub = subtotaisPorCategoria.totals[cat.id] || 0;
@@ -493,7 +554,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                         : 'bg-[#151515] text-[#aaaaaa] border-[#333333] hover:text-white'
                     }`}
                   >
-                    {cat.curto} · {mostrarValores ? formatCurrency(sub) : 'R$ •••••'}
+                    {cat.curto} · {formatCurrency(sub)}
                   </button>
                 );
               })}
@@ -579,7 +640,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                           Total
                         </span>
                         <span className="font-mono text-lg font-bold text-[#25D366] tabular-nums">
-                          {mostrarValores ? formatCurrency(total) : 'R$ •••••'}
+                          {formatCurrency(total)}
                         </span>
                       </div>
                     </div>
@@ -606,10 +667,8 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                               </span>
                             </div>
                             <div className="font-mono text-right text-[#f5d97a] tabular-nums">
-                              <span>
-                                {mostrarValores ? formatCurrency(it.valor) : 'R$ •••••'}
-                              </span>
-                              {mostrarValores && unitCost > 0 && parsed && (
+                              <span>{formatCurrency(it.valor)}</span>
+                              {unitCost > 0 && parsed && (
                                 <span className="text-[11px] text-[#999999] ml-2">
                                   ({formatUnitCost(unitCost, parsed.unidade)})
                                 </span>
@@ -623,18 +682,11 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                     {(frete > 0 || desconto > 0 || c.obs) && (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#999999]">
                         <div className="font-mono tabular-nums">
-                          {frete > 0 && (
-                            <span>
-                              Frete: {mostrarValores ? formatCurrency(frete) : 'R$ •••••'}
-                            </span>
-                          )}
+                          {frete > 0 && <span>Frete: {formatCurrency(frete)}</span>}
                           {frete > 0 && desconto > 0 && <span className="mx-2">·</span>}
                           {desconto > 0 && (
                             <span className="text-[#25D366]">
-                              Desconto:{' '}
-                              {mostrarValores
-                                ? `-${formatCurrency(desconto)}`
-                                : '-R$ •••••'}
+                              Desconto: -{formatCurrency(desconto)}
                             </span>
                           )}
                         </div>
@@ -700,7 +752,355 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB B: CUSTOS DE BASES & PRODUÇÃO */}
+      {/* SUB-TAB B: ESTOQUE & REPOSIÇÃO */}
+      {activeSubTab === 'estoque' && (
+        <div className="space-y-5">
+          {/* Stock KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 rounded-xl border border-[#c9a227]/40 bg-gradient-to-br from-[#c9a227]/10 to-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Itens Monitorados
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#f5d97a] tabular-nums mt-1">
+                {stockSummary.totalMonitorados}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-[#25D366]/40 bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Estoque OK
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#25D366] tabular-nums mt-1">
+                {stockSummary.okCount}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-[#ff9800]/50 bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Estoque Baixo
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#ff9800] tabular-nums mt-1">
+                {stockSummary.baixoCount}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-[#c94a4a]/50 bg-[#151515]">
+              <p className="text-[11px] uppercase tracking-wider text-[#999999] font-semibold">
+                Esgotados
+              </p>
+              <p className="font-serif text-3xl font-bold text-[#ff6b6b] tabular-nums mt-1">
+                {stockSummary.esgotadoCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-[#2c2c2c] bg-[#111111] text-xs text-[#bbbbbb] leading-relaxed">
+            O saldo é calculado automaticamente somando todas as suas <strong className="text-[#f5d97a]">Compras</strong> e descontando o consumo de essência, ingredientes de base, frascos e embalagens de cada <strong className="text-[#f5d97a]">Maceração</strong>. Use <strong className="text-white">Ajustar</strong> para calibrar perdas ou saldo inicial.
+          </div>
+
+          {/* Filters + Search */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'todos', label: 'Todos' },
+                  {
+                    id: 'alertas',
+                    label: `Em Alerta (${stockSummary.alertCount})`,
+                  },
+                  { id: 'essencia', label: 'Essências' },
+                  { id: 'base', label: 'Álcool & Bases' },
+                  { id: 'frasco', label: 'Frascos' },
+                  { id: 'embalagem', label: 'Embalagens' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setStockFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all duration-150 ${
+                    stockFilter === f.id
+                      ? 'bg-[#c9a227] text-[#0d0d0d] border-[#c9a227]'
+                      : 'bg-[#151515] text-[#aaaaaa] border-[#3a3a3a] hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-[#888888] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoCapitalize="words"
+                value={stockSearch}
+                onChange={(e) => onTitleCaseChange(e, setStockSearch)}
+                placeholder="Buscar insumo no estoque..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#c9a227]"
+              />
+            </div>
+          </div>
+
+          {/* Stock Items List */}
+          {stockFilteredItens.length === 0 ? (
+            <div className="p-10 rounded-xl border border-[#333333] bg-[#151515] text-center space-y-3">
+              <Boxes className="w-8 h-8 text-[#c9a227] mx-auto" />
+              <p className="font-serif text-2xl font-bold text-[#f5d97a]">
+                {stockSummary.itens.length === 0
+                  ? 'Nenhum insumo em estoque ainda'
+                  : 'Nenhum item encontrado com este filtro'}
+              </p>
+              <p className="text-xs text-[#999999] max-w-md mx-auto">
+                {stockSummary.itens.length === 0
+                  ? 'Cadastre suas compras de essências, álcool, aditivos, frascos e embalagens para acompanhar automaticamente o saldo e alertas de reposição.'
+                  : 'Limpe a busca ou altere o filtro de categoria para visualizar outros insumos.'}
+              </p>
+              {stockSummary.itens.length === 0 && (
+                <button
+                  type="button"
+                  onClick={onNewCompra}
+                  className="mt-2 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#f5d97a] to-[#c9a227] text-[#0d0d0d] text-xs font-bold shadow-[0_4px_14px_rgba(201,162,39,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 transition-all duration-150 cursor-pointer"
+                >
+                  Registrar Compra
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              {stockFilteredItens.map((item) => {
+                const isEditing = editingStockKey === item.itemKey;
+                const badge =
+                  item.status === 'esgotado'
+                    ? {
+                        label: 'Esgotado',
+                        cls: 'border-[#c94a4a]/70 bg-[#c94a4a]/15 text-[#ff8585]',
+                        barCls: 'bg-[#c94a4a]',
+                        icon: <XCircle className="w-3.5 h-3.5 shrink-0" />,
+                      }
+                    : item.status === 'baixo'
+                      ? {
+                          label: 'Estoque Baixo',
+                          cls: 'border-[#ff9800]/70 bg-[#ff9800]/15 text-[#ffb74d]',
+                          barCls: 'bg-gradient-to-r from-[#ff9800] to-[#ffc107]',
+                          icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0" />,
+                        }
+                      : item.status === 'ok'
+                        ? {
+                            label: 'Em Dia',
+                            cls: 'border-[#25D366]/60 bg-[#25D366]/12 text-[#7ef3a8]',
+                            barCls: 'bg-gradient-to-r from-[#25D366] to-[#4caf50]',
+                            icon: <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />,
+                          }
+                        : {
+                            label: 'Sem Medida',
+                            cls: 'border-[#444444] bg-[#222222] text-[#aaaaaa]',
+                            barCls: 'bg-[#555555]',
+                            icon: <Boxes className="w-3.5 h-3.5 shrink-0" />,
+                          };
+
+                const fmtQty = (v: number) =>
+                  `${formatVolumeMl(v)}${item.unidade}`;
+
+                return (
+                  <article
+                    key={item.itemKey}
+                    className={`p-4 sm:p-5 rounded-xl border bg-[#151515] space-y-3 ${
+                      item.status === 'esgotado'
+                        ? 'border-[#c94a4a]/65'
+                        : item.status === 'baixo'
+                          ? 'border-[#ff9800]/60'
+                          : 'border-[#333333]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-[#aaaaaa]">
+                          {infoCategoriaInsumo(item.categoria).curto}
+                          {item.ultimoFornecedor ? ` · ${item.ultimoFornecedor}` : ''}
+                          {item.ultimaCompraData && item.ultimaCompraData !== '—'
+                            ? ` · Última: ${item.ultimaCompraData}`
+                            : ''}
+                        </p>
+                        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#f5d97a] break-words mt-0.5">
+                          {item.nome}
+                        </h3>
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${badge.cls}`}
+                      >
+                        {badge.icon}
+                        <span>{badge.label}</span>
+                      </span>
+                    </div>
+
+                    {item.status !== 'sem-medida' && (
+                      <div className="space-y-1.5">
+                        <div className="h-2.5 rounded-full bg-[#111111] border border-[#2a2a2a] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${badge.barCls}`}
+                            style={{ width: `${Math.max(item.percentualRestante, item.saldo > 0 ? 4 : 0)}%` }}
+                          />
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 pt-1 text-xs font-mono tabular-nums">
+                          <div className="p-2 rounded-lg border border-[#262626] bg-[#111111]">
+                            <span className="block text-[10px] text-[#888888] font-sans">
+                              Comprado
+                            </span>
+                            <strong className="text-[#eeeeee]">{fmtQty(item.comprado)}</strong>
+                          </div>
+                          <div className="p-2 rounded-lg border border-[#262626] bg-[#111111]">
+                            <span className="block text-[10px] text-[#888888] font-sans">
+                              Consumido
+                            </span>
+                            <strong className="text-[#ffb74d]">-{fmtQty(item.consumido)}</strong>
+                          </div>
+                          <div className="p-2 rounded-lg border border-[#262626] bg-[#111111]">
+                            <span className="block text-[10px] text-[#888888] font-sans">
+                              Ajuste
+                            </span>
+                            <strong className="text-[#7bb4f5]">
+                              {item.ajusteManual > 0
+                                ? `+${fmtQty(item.ajusteManual)}`
+                                : item.ajusteManual < 0
+                                  ? `-${fmtQty(Math.abs(item.ajusteManual))}`
+                                  : '0'}
+                            </strong>
+                          </div>
+                          <div className="p-2 rounded-lg border border-[#262626] bg-[#111111]">
+                            <span className="block text-[10px] text-[#888888] font-sans">
+                              Saldo
+                            </span>
+                            <strong
+                              className={
+                                item.status === 'esgotado'
+                                  ? 'text-[#ff6b6b]'
+                                  : item.status === 'baixo'
+                                    ? 'text-[#ff9800]'
+                                    : 'text-[#25D366]'
+                              }
+                            >
+                              {fmtQty(item.saldo)}
+                            </strong>
+                          </div>
+                        </div>
+                        <p className="text-[11px] font-mono text-[#888888] tabular-nums">
+                          Alerta mínimo configurado: {fmtQty(item.minimo)} ({item.percentualRestante}% disponível)
+                        </p>
+                      </div>
+                    )}
+
+                    {isEditing && item.status !== 'sem-medida' && (
+                      <div className="p-3 rounded-xl border border-[#c9a227]/45 bg-[#111111] space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[10px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                              Mínimo para alerta ({item.unidade})
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={stockMinInput}
+                              onChange={(e) =>
+                                setStockMinInput(sanitizeDecimalInput(e.target.value))
+                              }
+                              className="w-full px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
+                              Ajuste manual ({item.unidade})
+                            </label>
+                            <div className="flex items-stretch gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStockAdjSign((s) => (s === '+' ? '-' : '+'))
+                                }
+                                className={`w-10 shrink-0 rounded-lg border font-mono text-sm font-bold cursor-pointer ${
+                                  stockAdjSign === '+'
+                                    ? 'border-[#25D366]/60 bg-[#25D366]/15 text-[#25D366]'
+                                    : 'border-[#c94a4a]/60 bg-[#c94a4a]/15 text-[#ff8585]'
+                                }`}
+                                aria-label="Alternar sinal do ajuste"
+                              >
+                                {stockAdjSign}
+                              </button>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={stockAdjMagInput}
+                                onChange={(e) =>
+                                  setStockAdjMagInput(sanitizeDecimalInput(e.target.value))
+                                }
+                                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#0d0d0d] font-mono text-xs text-[#f5d97a] tabular-nums focus:outline-none focus:border-[#c9a227]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingStockKey(null)}
+                            className="px-3 py-1.5 rounded-lg border border-[#444444] text-xs text-[#cccccc] cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingStock}
+                            onClick={() => handleSaveStockItem(item)}
+                            className="px-4 py-1.5 rounded-lg bg-[#c9a227] text-[#0d0d0d] text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {savingStock ? 'Salvando...' : 'Salvar Ajuste'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {item.status !== 'sem-medida' ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isEditing
+                              ? setEditingStockKey(null)
+                              : handleOpenStockEdit(item)
+                          }
+                          className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#3a3a3a] bg-[#111111] text-xs font-semibold text-[#dddddd] hover:border-[#c9a227] hover:text-[#f5d97a] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sliders className="w-3.5 h-3.5" />
+                          <span>{isEditing ? 'Fechar Ajuste' : 'Ajustar Mínimo / Saldo'}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-[#888888]">
+                          Informe a quantidade na compra para monitorar saldo.
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          item.ultimaCompra ? onRepeatCompra(item.ultimaCompra) : onNewCompra()
+                        }
+                        className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                          item.status === 'esgotado' || item.status === 'baixo'
+                            ? 'border-[#ff9800] bg-[#ff9800]/15 text-[#ffb74d] hover:bg-[#ff9800] hover:text-[#0d0d0d]'
+                            : 'border-[#4a90e2]/70 bg-[#4a90e2]/15 text-[#7bb4f5] hover:bg-[#4a90e2] hover:text-white'
+                        }`}
+                      >
+                        <Repeat className="w-3.5 h-3.5" />
+                        <span>Repor Compra</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-TAB C: CUSTOS DE BASES & PRODUÇÃO */}
       {activeSubTab === 'custos' && (
         <div className="space-y-6">
           {/* Rateio toggle + Save bar */}
