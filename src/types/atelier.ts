@@ -322,6 +322,18 @@ export interface TamanhoCustomCostBreakdown {
   total: number;
 }
 
+export type MissingPriceAction =
+  | {
+      kind: 'local';
+      field: string;
+      label: string;
+    }
+  | {
+      kind: 'custos';
+      targetKey: string;
+      label: string;
+    };
+
 export interface PerfumeCatalogCostResult {
   concPct: number;
   essenciaMl: number;
@@ -341,6 +353,7 @@ export interface PerfumeCatalogCostResult {
   custoSobra: number;
   sobraRateadaAtiva: boolean;
   faltas: string[];
+  faltasDetalhadas: MissingPriceAction[];
 }
 
 export interface MaceracaoDaysCalc {

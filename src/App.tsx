@@ -136,6 +136,12 @@ function AppShell() {
   const [simulatorSeed, setSimulatorSeed] = useState<SimulatorSeedPayload | null>(null);
   const [fichaMacId, setFichaMacId] = useState<string | null>(null);
   const [etiquetaMacId, setEtiquetaMacId] = useState<string | null>(null);
+  const [custosFocusTarget, setCustosFocusTarget] = useState<{
+    key: string;
+    label?: string;
+    seq: number;
+  } | null>(null);
+  const custosFocusSeqRef = useRef(0);
 
   const [compraModalOpen, setCompraModalOpen] = useState(false);
   const [editingCompra, setEditingCompra] = useState<InsumoCompra | null>(null);
@@ -169,6 +175,7 @@ function AppShell() {
     setSimulatorSeed(null);
     setFichaMacId(null);
     setEtiquetaMacId(null);
+    setCustosFocusTarget(null);
     setCompraModalOpen(false);
     setEditingCompra(null);
     setRepeatCompra(null);
@@ -348,6 +355,19 @@ function AppShell() {
           behavior: 'smooth',
           block: 'start',
         });
+      });
+    }
+  };
+
+  const openCustosAtTarget = (target?: { key: string; label?: string }) => {
+    setTab('insumos');
+    setInsumosSubTab('custos');
+    if (target?.key) {
+      custosFocusSeqRef.current += 1;
+      setCustosFocusTarget({
+        key: target.key,
+        label: target.label,
+        seq: custosFocusSeqRef.current,
       });
     }
   };
@@ -997,6 +1017,7 @@ function AppShell() {
                 loading={loadingData}
                 activeSubTab={insumosSubTab}
                 onChangeSubTab={setInsumosSubTab}
+                focusCustosTarget={custosFocusTarget}
                 onNewCompra={openNewCompra}
                 onEditCompra={openEditCompra}
                 onRepeatCompra={openRepeatCompra}
@@ -1008,10 +1029,7 @@ function AppShell() {
                 uid={user.uid}
                 compras={compras}
                 costConfig={costConfig}
-                onGoToCustos={() => {
-                  setTab('insumos');
-                  setInsumosSubTab('custos');
-                }}
+                onGoToCustos={openCustosAtTarget}
                 onUseInNewMaceracao={openFromSimulator}
               />
             )}
@@ -1050,10 +1068,7 @@ function AppShell() {
         simulatorSeed={simulatorSeed}
         onClose={() => setMacModalOpen(false)}
         onSaved={() => setTab('maceracao')}
-        onOpenCustos={() => {
-          setTab('insumos');
-          setInsumosSubTab('custos');
-        }}
+        onOpenCustos={openCustosAtTarget}
       />
 
       <MaceracaoFichaModal

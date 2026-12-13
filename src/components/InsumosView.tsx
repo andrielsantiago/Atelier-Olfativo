@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Boxes,
   Check,
   CheckCircle2,
@@ -64,6 +65,7 @@ interface InsumosViewProps {
   loading: boolean;
   activeSubTab: 'compras' | 'estoque' | 'custos';
   onChangeSubTab: (tab: 'compras' | 'estoque' | 'custos') => void;
+  focusCustosTarget?: { key: string; label?: string; seq: number } | null;
   onNewCompra: () => void;
   onEditCompra: (c: InsumoCompra) => void;
   onRepeatCompra: (c: InsumoCompra) => void;
@@ -80,6 +82,7 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   loading,
   activeSubTab,
   onChangeSubTab,
+  focusCustosTarget,
   onNewCompra,
   onEditCompra,
   onRepeatCompra,
@@ -107,12 +110,23 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
   const [dirtyConfig, setDirtyConfig] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [highlightedCustosKey, setHighlightedCustosKey] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHandledCustosSeqRef = useRef<number>(0);
 
   useEffect(() => {
     if (!dirtyConfig) {
       setDraftConfig(garantirConfigCustos(costConfig));
     }
   }, [costConfig, dirtyConfig]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   const comprasNoPeriodo = useMemo(() => {
     const now = new Date();
@@ -227,10 +241,34 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
     [compras, draftConfig]
   );
 
-  const ingredientesConhecidos = useMemo(
-    () => listarTodosIngredientesBaseConhecidos(maceracoes),
-    [maceracoes]
-  );
+  const ingredientesConhecidos = useMemo(() => {
+    const base = listarTodosIngredientesBaseConhecidos(maceracoes);
+    const knownSlugs = new Set(base.map((item) => item.slug));
+    const targetSlug =
+      focusCustosTarget?.key?.startsWith('ing:') ? focusCustosTarget.key.slice(4) : '';
+    const extraSlugs = new Set([
+      ...Object.keys(draftConfig.ingredientesBase || {}),
+      ...(targetSlug ? [targetSlug] : []),
+    ]);
+    extraSlugs.forEach((slug) => {
+      if (!slug || knownSlugs.has(slug)) return;
+      knownSlugs.add(slug);
+      const label =
+        slug === targetSlug && focusCustosTarget?.label
+          ? focusCustosTarget.label
+          : slug
+              .split('-')
+              .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ''))
+              .join(' ');
+      base.push({
+        slug,
+        nome: label,
+        keywords: [[normalizarTexto(label)]],
+        custom: true,
+      });
+    });
+    return base;
+  }, [maceracoes, draftConfig.ingredientesBase, focusCustosTarget]);
 
   const itensLiquidos = useMemo(
     () => indiceDraft.lista.filter((x) => x.tipo === 'volume' || x.tipo === 'peso'),
@@ -295,6 +333,85 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       setSavingConfig(false);
     }
   };
+
+  const jumpToCustosItem = useCallback(
+    (targetKey: string) => {
+      if (!targetKey) return;
+
+      if (targetKey.startsWith('ing:')) {
+        const slug = targetKey.slice(4);
+        const curReg = draftConfig.ingredientesBase[slug] || {
+          itemKey: '',
+          custoManualMl: 0,
+          modo: 'auto' as const,
+        };
+        const resolved = resolverCustoIngredienteBase(slug, slug, draftConfig, indiceDraft);
+        if (resolved.custoMl <= 0 && curReg.modo !== 'manual') {
+          setDraftConfig((prev) => ({
+            ...prev,
+            ingredientesBase: {
+              ...prev.ingredientesBase,
+              [slug]: { ...curReg, modo: 'manual' },
+            },
+          }));
+          setDirtyConfig(true);
+        }
+      } else if (targetKey.startsWith('emb:')) {
+        const slotKey = targetKey.slice(4) as
+          | 'frasco30'
+          | 'frasco50'
+          | 'frasco100'
+          | 'caixa'
+          | 'etiqueta'
+          | 'sacola';
+        const curReg = draftConfig.embalagens[slotKey] || {
+          itemKey: '',
+          custoManualUn: 0,
+          modo: 'auto' as const,
+        };
+        const resolved = resolverCustoEmbalagem(slotKey, draftConfig, indiceDraft);
+        if (resolved.custoUn <= 0 && curReg.modo !== 'manual') {
+          setDraftConfig((prev) => ({
+            ...prev,
+            embalagens: {
+              ...prev.embalagens,
+              [slotKey]: { ...curReg, modo: 'manual' },
+            },
+          }));
+          setDirtyConfig(true);
+        }
+      }
+
+      setHighlightedCustosKey(targetKey);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedCustosKey(null);
+      }, 3600);
+
+      setTimeout(() => {
+        const rowEl = document.querySelector(
+          `[data-custos-target="${targetKey}"]`
+        ) as HTMLElement | null;
+        if (!rowEl) return;
+        rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const priceInput = rowEl.querySelector(
+          'input[inputmode="decimal"]'
+        ) as HTMLInputElement | null;
+        if (priceInput) {
+          priceInput.focus({ preventScroll: true });
+          priceInput.select();
+        }
+      }, 80);
+    },
+    [draftConfig, indiceDraft]
+  );
+
+  useEffect(() => {
+    if (activeSubTab !== 'custos' || !focusCustosTarget) return;
+    if (focusCustosTarget.seq === lastHandledCustosSeqRef.current) return;
+    lastHandledCustosSeqRef.current = focusCustosTarget.seq;
+    jumpToCustosItem(focusCustosTarget.key);
+  }, [activeSubTab, focusCustosTarget, jumpToCustosItem]);
 
   const stockSummary = useMemo(
     () => calcularEstoqueInsumos(compras, maceracoes, draftConfig),
@@ -1104,7 +1221,13 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
       {activeSubTab === 'custos' && (
         <div className="space-y-6">
           {/* Rateio toggle + Save bar */}
-          <div className="p-4 rounded-xl border border-[#c9a227]/40 bg-[#151515] flex flex-wrap items-center justify-between gap-3">
+          <div
+            className={`p-4 rounded-xl border border-[#c9a227]/40 bg-[#151515] flex flex-wrap items-center justify-between gap-3 transition-shadow ${
+              dirtyConfig
+                ? 'sticky top-16 z-20 shadow-[0_10px_28px_rgba(0,0,0,0.6)] border-[#c9a227]'
+                : ''
+            }`}
+          >
             <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-[#eeeeee] cursor-pointer">
               <input
                 type="checkbox"
@@ -1145,26 +1268,44 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
               Custo Atual das Bases
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {basesResumo.map(({ def, calc }) => (
-                <div
-                  key={def.id}
-                  className="p-4 rounded-xl border border-[#333333] bg-[#151515] space-y-2"
-                >
-                  <p className="text-xs font-bold text-[#eeeeee]">{def.nome}</p>
-                  <p className="font-mono text-xl font-bold text-[#25D366] tabular-nums">
-                    {formatMlCost(calc.custoPorMl)}
-                  </p>
-                  <p className="text-[11px] font-mono text-[#999999] tabular-nums">
-                    100ml: {formatCurrency(calc.custoPor100ml)} · 1L:{' '}
-                    {formatCurrency(calc.custoPorLitro)}
-                  </p>
-                  {calc.faltando > 0 && (
-                    <p className="text-[11px] text-[#ff9800] font-semibold">
-                      {calc.faltando} ingrediente(s) sem preço
+              {basesResumo.map(({ def, calc }) => {
+                const missingIngs = calc.detalhesLinhas.filter((l) => l.custoIngMl <= 0);
+                return (
+                  <div
+                    key={def.id}
+                    className="p-4 rounded-xl border border-[#333333] bg-[#151515] space-y-2"
+                  >
+                    <p className="text-xs font-bold text-[#eeeeee]">{def.nome}</p>
+                    <p className="font-mono text-xl font-bold text-[#25D366] tabular-nums">
+                      {formatMlCost(calc.custoPorMl)}
                     </p>
-                  )}
-                </div>
-              ))}
+                    <p className="text-[11px] font-mono text-[#999999] tabular-nums">
+                      100ml: {formatCurrency(calc.custoPor100ml)} · 1L:{' '}
+                      {formatCurrency(calc.custoPorLitro)}
+                    </p>
+                    {missingIngs.length > 0 && (
+                      <div className="pt-1 space-y-1">
+                        <p className="text-[11px] text-[#ff9800] font-semibold">
+                          Sem preço (clique para preencher):
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {missingIngs.map((ing) => (
+                            <button
+                              key={ing.slug}
+                              type="button"
+                              onClick={() => jumpToCustosItem(`ing:${ing.slug}`)}
+                              className="px-2 py-1 rounded-md border border-[#ff9800]/65 bg-[#ff9800]/12 text-[10px] font-bold text-[#ffd28a] hover:bg-[#c9a227] hover:text-[#0d0d0d] hover:border-[#c9a227] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <span>{ing.nome}</span>
+                              <ArrowRight className="w-2.5 h-2.5" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -1189,10 +1330,18 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 );
                 const reg = resolved.reg;
 
+                const targetKey = `ing:${ing.slug}`;
+                const isHighlighted = highlightedCustosKey === targetKey;
+
                 return (
                   <div
                     key={ing.slug}
-                    className="py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+                    data-custos-target={targetKey}
+                    className={`py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center transition-colors ${
+                      isHighlighted
+                        ? 'rounded-xl px-3 -mx-3 bg-[#c9a227]/12 ring-2 ring-[#f5d97a]'
+                        : ''
+                    }`}
                   >
                     <div className="lg:col-span-4">
                       <p className="text-xs font-bold text-[#eeeeee]">{ing.nome}</p>
@@ -1270,8 +1419,18 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       )}
                     </div>
 
-                    <div className="lg:col-span-2 text-right font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
-                      {formatMlCost(resolved.custoMl)}
+                    <div className="lg:col-span-2 flex items-center justify-end gap-2 font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
+                      <span>{formatMlCost(resolved.custoMl)}</span>
+                      {isHighlighted && dirtyConfig && (
+                        <button
+                          type="button"
+                          onClick={handleSaveCostConfig}
+                          disabled={savingConfig}
+                          className="px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0d0d0d] font-sans text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Salvar
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1299,10 +1458,18 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                 );
                 const reg = resolved.reg;
 
+                const targetKey = `emb:${slot.key}`;
+                const isHighlighted = highlightedCustosKey === targetKey;
+
                 return (
                   <div
                     key={slot.key}
-                    className="py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+                    data-custos-target={targetKey}
+                    className={`py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center transition-colors ${
+                      isHighlighted
+                        ? 'rounded-xl px-3 -mx-3 bg-[#c9a227]/12 ring-2 ring-[#f5d97a]'
+                        : ''
+                    }`}
                   >
                     <div className="lg:col-span-4">
                       <p className="text-xs font-bold text-[#eeeeee]">{slot.nome}</p>
@@ -1380,8 +1547,18 @@ export const InsumosView: React.FC<InsumosViewProps> = ({
                       )}
                     </div>
 
-                    <div className="lg:col-span-2 text-right font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
-                      {formatCurrency(resolved.custoUn)}/un
+                    <div className="lg:col-span-2 flex items-center justify-end gap-2 font-mono text-xs font-bold text-[#f5d97a] tabular-nums">
+                      <span>{formatCurrency(resolved.custoUn)}/un</span>
+                      {isHighlighted && dirtyConfig && (
+                        <button
+                          type="button"
+                          onClick={handleSaveCostConfig}
+                          disabled={savingConfig}
+                          className="px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0d0d0d] font-sans text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Salvar
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

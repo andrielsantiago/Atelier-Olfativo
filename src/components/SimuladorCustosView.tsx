@@ -24,6 +24,7 @@ import {
 import {
   CostProductionConfig,
   InsumoCompra,
+  MissingPriceAction,
   SimulatorSeedPayload,
   TamanhoML,
 } from '../types/atelier';
@@ -32,7 +33,7 @@ interface SimuladorCustosViewProps {
   uid?: string;
   compras: InsumoCompra[];
   costConfig: CostProductionConfig;
-  onGoToCustos: () => void;
+  onGoToCustos: (target?: { key: string; label?: string }) => void;
   onUseInNewMaceracao: (seed: SimulatorSeedPayload) => void;
 }
 
@@ -347,6 +348,49 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
     });
   };
 
+  const [highlightedLocalField, setHighlightedLocalField] = useState<string | null>(null);
+
+  const missingActions = useMemo<MissingPriceAction[]>(() => {
+    const list: MissingPriceAction[] = [...(simulacao.faltasDetalhadas || [])];
+    customFrascos.forEach((cf) => {
+      if (!cf.itemKey && cf.manualCusto <= 0) {
+        list.push({
+          kind: 'local',
+          field: `customFrasco:${cf.tam}`,
+          label: `Frasco ${formatVolumeMl(cf.tam)}ml`,
+        });
+      }
+    });
+    return list;
+  }, [simulacao.faltasDetalhadas, customFrascos]);
+
+  const handleMissingAction = (item: MissingPriceAction) => {
+    if (item.kind === 'custos') {
+      onGoToCustos({ key: item.targetKey, label: item.label });
+      return;
+    }
+    setHighlightedLocalField(item.field);
+    setTimeout(() => {
+      setHighlightedLocalField((cur) => (cur === item.field ? null : cur));
+    }, 2600);
+    setTimeout(() => {
+      const target = document.querySelector(
+        `[data-sim-field="${item.field}"]`
+      ) as HTMLElement | null;
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = target.querySelector(
+        'input, select'
+      ) as HTMLInputElement | HTMLSelectElement | null;
+      if (inp) {
+        inp.focus({ preventScroll: true });
+        if ('select' in inp && typeof inp.select === 'function') {
+          inp.select();
+        }
+      }
+    }, 40);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -370,19 +414,36 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
       </div>
 
       {/* Warning banner for missing config prices */}
-      {simulacao.faltas.length > 0 && (
-        <div className="p-4 rounded-xl border border-[#ff9800]/60 bg-[#ff9800]/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#ffb74d]">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#ff9800] shrink-0" />
-            <span>Pendências de preço: {simulacao.faltas.join(' · ')}</span>
+      {missingActions.length > 0 && (
+        <div className="p-4 rounded-xl border border-[#ff9800]/60 bg-[#ff9800]/10 space-y-2.5 text-xs text-[#ffb74d]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-[#ff9800] shrink-0" />
+              <span className="font-semibold">
+                Itens sem preço (clique direto no item para preencher):
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onGoToCustos()}
+              className="px-3 py-1.5 rounded-lg border border-[#c9a227]/60 bg-[#151515] text-[#f5d97a] text-[11px] font-semibold hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all duration-150"
+            >
+              Ver todos em Insumos → Custos
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onGoToCustos}
-            className="px-3.5 py-2 rounded-xl border border-[#c9a227] bg-[#151515] text-[#f5d97a] font-semibold hover:bg-[#c9a227] hover:text-[#0d0d0d] cursor-pointer transition-all duration-150"
-          >
-            Configurar em Insumos → Custos
-          </button>
+          <div className="flex flex-wrap gap-1.5">
+            {missingActions.map((item, idx) => (
+              <button
+                key={`${item.kind}_${item.kind === 'custos' ? item.targetKey : item.field}_${idx}`}
+                type="button"
+                onClick={() => handleMissingAction(item)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#ff9800]/75 bg-[#151515] text-[#f5d97a] text-[11px] font-bold hover:border-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-all duration-150"
+              >
+                <span>{item.label}</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -424,7 +485,14 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div
+            data-sim-field="essencia"
+            className={`grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-xl transition-all ${
+              highlightedLocalField === 'essencia'
+                ? 'p-2 -m-2 bg-[#c9a227]/10 ring-2 ring-[#f5d97a]'
+                : ''
+            }`}
+          >
             <div className="sm:col-span-4">
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Valor pago na essência
@@ -469,7 +537,14 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
             </div>
           </div>
 
-          <div>
+          <div
+            data-sim-field="baseId"
+            className={`rounded-xl transition-all ${
+              highlightedLocalField === 'baseId'
+                ? 'p-2 -m-2 bg-[#c9a227]/10 ring-2 ring-[#f5d97a]'
+                : ''
+            }`}
+          >
             <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
               Base utilizada
             </label>
@@ -490,7 +565,14 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-            <div>
+            <div
+              data-sim-field="concentracao"
+              className={`rounded-xl transition-all ${
+                highlightedLocalField === 'concentracao'
+                  ? 'p-2 -m-2 bg-[#c9a227]/10 ring-2 ring-[#f5d97a]'
+                  : ''
+              }`}
+            >
               <label className="block text-[11px] uppercase tracking-wider text-[#aaaaaa] font-semibold mb-1">
                 Concentração (%)
               </label>
@@ -751,7 +833,14 @@ export const SimuladorCustosView: React.FC<SimuladorCustosViewProps> = ({
                   </select>
                 )}
                 {!cf.itemKey && (
-                  <div>
+                  <div
+                    data-sim-field={`customFrasco:${cf.tam}`}
+                    className={`rounded-lg transition-all ${
+                      highlightedLocalField === `customFrasco:${cf.tam}`
+                        ? 'p-1.5 -m-1.5 bg-[#c9a227]/12 ring-2 ring-[#f5d97a]'
+                        : ''
+                    }`}
+                  >
                     <span className="block text-[9px] uppercase tracking-wider text-[#888888] mb-0.5">
                       Custo frasco (un)
                     </span>

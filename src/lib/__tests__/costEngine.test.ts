@@ -229,6 +229,23 @@ describe('calcularCustoPerfumeCatalogo', () => {
     expect(b50.custoEmbalagem).toBeCloseTo(13.0, 4);
     expect(b50.custoRateioSobra).toBeGreaterThan(0);
     expect(b50.total).toBeCloseTo(b50.custoLiquido + b50.custoEmbalagem, 4);
+
+    // Verify missing price items produce direct target keys
+    const semPrecos = calcularCustoPerfumeCatalogo(
+      {
+        baseId: 'turbo-nickson-v2', // Iso-e Super and Ambroxan 10% have no purchases in sampleCompras
+        concentracao: '25',
+        essenciaMlManual: 1.0,
+        tamanhosCatalogo: [30, 50],
+      },
+      compras,
+      cfg
+    );
+    expect(semPrecos.faltasDetalhadas).toEqual([
+      { kind: 'custos', targetKey: 'ing:iso-e-super', label: 'Iso-e Super' },
+      { kind: 'custos', targetKey: 'ing:ambroxan-10', label: 'Ambroxan 10%' },
+      { kind: 'custos', targetKey: 'emb:frasco30', label: 'Frasco 30ml' },
+    ]);
   });
 });
 

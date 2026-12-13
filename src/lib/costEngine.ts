@@ -13,6 +13,7 @@ import {
   InsumoCompraItem,
   MaceracaoDaysCalc,
   MaceracaoRecord,
+  MissingPriceAction,
   ParsedQuantidade,
   PerfumeCatalogCostResult,
   PricingBreakdown,
@@ -1383,17 +1384,79 @@ export function calcularCustoPerfumeCatalogo(
       : ([30, 50, 100] as TamanhoML[]);
 
   const faltas: string[] = [];
-  if (!params?.baseId) faltas.push('selecione uma base');
-  else if (baseInfo.faltando > 0)
+  const faltasDetalhadas: MissingPriceAction[] = [];
+
+  if (!params?.baseId) {
+    faltas.push('selecione uma base');
+    faltasDetalhadas.push({
+      kind: 'local',
+      field: 'baseId',
+      label: 'Selecione uma base',
+    });
+  } else if (baseInfo.faltando > 0) {
     faltas.push(`${baseInfo.faltando} ingrediente(s) da base sem preço`);
-  if (concPct <= 0) faltas.push('informe a % de essência');
-  if (essenciaMl <= 0) faltas.push('custo da essência (R$/ml)');
-  if (tamsCheck.some((t) => emb[`frasco${t}`].custoUn <= 0)) {
-    faltas.push('frasco selecionado sem preço');
+    baseInfo.detalhesLinhas
+      .filter((linha) => linha.custoIngMl <= 0)
+      .forEach((linha) => {
+        const slug = normalizarSlug(linha.nome) || linha.slug;
+        faltasDetalhadas.push({
+          kind: 'custos',
+          targetKey: `ing:${slug}`,
+          label: linha.nome,
+        });
+      });
   }
-  if (emb.caixa.custoUn <= 0) faltas.push('caixa sem preço');
-  if (emb.etiqueta.custoUn <= 0) faltas.push('etiqueta sem preço');
-  if (emb.sacola.custoUn <= 0) faltas.push('sacola sem preço');
+  if (concPct <= 0) {
+    faltas.push('informe a % de essência');
+    faltasDetalhadas.push({
+      kind: 'local',
+      field: 'concentracao',
+      label: '% de essência',
+    });
+  }
+  if (essenciaMl <= 0) {
+    faltas.push('custo da essência (R$/ml)');
+    faltasDetalhadas.push({
+      kind: 'local',
+      field: 'essencia',
+      label: 'Custo da essência (R$/ml)',
+    });
+  }
+  const frascosSemPreco = tamsCheck.filter((t) => emb[`frasco${t}`].custoUn <= 0);
+  if (frascosSemPreco.length > 0) {
+    faltas.push('frasco selecionado sem preço');
+    frascosSemPreco.forEach((t) => {
+      faltasDetalhadas.push({
+        kind: 'custos',
+        targetKey: `emb:frasco${t}`,
+        label: `Frasco ${t}ml`,
+      });
+    });
+  }
+  if (emb.caixa.custoUn <= 0) {
+    faltas.push('caixa sem preço');
+    faltasDetalhadas.push({
+      kind: 'custos',
+      targetKey: 'emb:caixa',
+      label: 'Caixa',
+    });
+  }
+  if (emb.etiqueta.custoUn <= 0) {
+    faltas.push('etiqueta sem preço');
+    faltasDetalhadas.push({
+      kind: 'custos',
+      targetKey: 'emb:etiqueta',
+      label: 'Etiqueta',
+    });
+  }
+  if (emb.sacola.custoUn <= 0) {
+    faltas.push('sacola sem preço');
+    faltasDetalhadas.push({
+      kind: 'custos',
+      targetKey: 'emb:sacola',
+      label: 'Sacola',
+    });
+  }
 
   return {
     concPct,
@@ -1407,6 +1470,7 @@ export function calcularCustoPerfumeCatalogo(
     custoSobra,
     sobraRateadaAtiva,
     faltas,
+    faltasDetalhadas,
   };
 }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -55,6 +56,7 @@ import {
   InsumoCompra,
   MaceracaoRecord,
   ManipuladoPor,
+  MissingPriceAction,
   ResultadoMac,
   SimulatorSeedPayload,
   TamanhoML,
@@ -73,7 +75,7 @@ interface MaceracaoModalProps {
   simulatorSeed: SimulatorSeedPayload | null;
   onClose: () => void;
   onSaved: () => void;
-  onOpenCustos?: () => void;
+  onOpenCustos?: (target?: { key: string; label?: string }) => void;
 }
 
 interface IngredienteCustomDraft {
@@ -2126,7 +2128,10 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                         type="button"
                         onClick={() => {
                           onClose();
-                          onOpenCustos();
+                          onOpenCustos({
+                            key: 'emb:frasco50',
+                            label: 'Vidro / Frasco 50ml',
+                          });
                         }}
                         className="underline text-xs font-bold text-[#f5d97a] cursor-pointer"
                       >
@@ -2321,21 +2326,69 @@ export const MaceracaoModal: React.FC<MaceracaoModalProps> = ({
                   </div>
                 )}
 
-                {temAlgumFrascoCadastrado && previewCusto.faltas.length > 0 && (
-                  <div className="p-2.5 rounded-lg border border-[#ff9800]/45 bg-[#ff9800]/10 text-xs text-[#ffb74d] flex flex-wrap items-center justify-between gap-2">
-                    <span>Itens sem preço: {previewCusto.faltas.join(' · ')}</span>
-                    {onOpenCustos && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenCustos();
-                        }}
-                        className="underline font-bold text-[#f5d97a] cursor-pointer"
-                      >
-                        Configurar em Insumos → Custos
-                      </button>
-                    )}
+                {temAlgumFrascoCadastrado && previewCusto.faltasDetalhadas.length > 0 && (
+                  <div className="p-3 rounded-lg border border-[#ff9800]/50 bg-[#ff9800]/10 text-xs text-[#ffb74d] space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        Itens sem preço (clique direto no item para preencher):
+                      </span>
+                      {onOpenCustos && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenCustos();
+                          }}
+                          className="underline text-[11px] font-bold text-[#f5d97a] cursor-pointer"
+                        >
+                          Ver todos em Insumos → Custos
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {previewCusto.faltasDetalhadas.map((item: MissingPriceAction, idx: number) => (
+                        <button
+                          key={`${item.kind}_${item.kind === 'custos' ? item.targetKey : item.field}_${idx}`}
+                          type="button"
+                          onClick={() => {
+                            if (item.kind === 'custos') {
+                              onClose();
+                              onOpenCustos?.({ key: item.targetKey, label: item.label });
+                              return;
+                            }
+                            const fieldKey =
+                              item.field === 'baseId'
+                                ? 'basePropria'
+                                : item.field === 'essencia'
+                                  ? essenciaModoCusto === 'auto' && essenciasDisponiveis.length > 0
+                                    ? 'essenciaInsumoKey'
+                                    : 'essenciaValorTotal'
+                                  : item.field;
+                            if (item.field === 'baseId') setBaseExpanded(true);
+                            requestAnimationFrame(() => {
+                              const el = formScrollRef.current?.querySelector(
+                                `[data-field-key="${fieldKey}"]`
+                              ) as HTMLElement | null;
+                              if (!el) return;
+                              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              const inp = el.querySelector(
+                                'input, select'
+                              ) as HTMLInputElement | HTMLSelectElement | null;
+                              if (inp) {
+                                inp.focus({ preventScroll: true });
+                                if ('select' in inp && typeof inp.select === 'function') {
+                                  inp.select();
+                                }
+                              }
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-[#ff9800]/75 bg-[#151515] text-[#f5d97a] text-[11px] font-bold hover:border-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <span>{item.label}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
