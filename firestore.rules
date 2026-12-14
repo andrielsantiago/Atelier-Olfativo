@@ -639,5 +639,156 @@ service cloud.firestore {
         && isValidId(shareToken)
         && existing().ownerId == request.auth.uid;
     }
+
+    function isValidCommunityRelato(data) {
+      return data.keys().hasAll([
+          'ownerId', 'macId', 'autorExibicao', 'anonimo',
+          'casaEssencia', 'essenciaNome', 'insp', 'genero',
+          'statusExperiencia', 'ressalvaMotivo', 'contextoLote',
+          'diasMacerados', 'diasTotais', 'fixacaoTexto', 'projecaoTexto',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'comentario', 'compartilharFormula',
+          'concentracao', 'manipulado', 'baseNome', 'baseDetalhes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'macId', 'autorExibicao', 'anonimo',
+          'casaEssencia', 'essenciaNome', 'insp', 'genero',
+          'statusExperiencia', 'ressalvaMotivo', 'contextoLote',
+          'diasMacerados', 'diasTotais', 'fixacaoTexto', 'projecaoTexto',
+          'notaSimilaridade', 'notaProjecao', 'notaFixacao', 'notaMedia',
+          'comentario', 'compartilharFormula',
+          'concentracao', 'manipulado', 'baseNome', 'baseDetalhes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.macId == '' || isValidId(data.macId))
+        && isValidStr(data.autorExibicao, 1, 80)
+        && data.anonimo is bool
+        && isValidStr(data.casaEssencia, 1, 120)
+        && isValidStr(data.essenciaNome, 1, 140)
+        && isValidStr(data.insp, 1, 120)
+        && data.genero in ['feminino', 'masculino', 'compartilhado']
+        && data.statusExperiencia in ['macerando', 'aprovado', 'aprovado_ressalva', 'reprovado']
+        && isValidStr(data.ressalvaMotivo, 0, 120)
+        && isValidStr(data.contextoLote, 0, 40)
+        && isValidInt(data.diasMacerados, 0, 36500)
+        && isValidInt(data.diasTotais, 1, 3650)
+        && isValidStr(data.fixacaoTexto, 0, 60)
+        && isValidStr(data.projecaoTexto, 0, 60)
+        && isValidInt(data.notaSimilaridade, 0, 10)
+        && isValidInt(data.notaProjecao, 0, 10)
+        && isValidInt(data.notaFixacao, 0, 10)
+        && isValidNum(data.notaMedia, 0, 10)
+        && isValidStr(data.comentario, 3, 1500)
+        && data.compartilharFormula is bool
+        && isValidStr(data.concentracao, 0, 20)
+        && data.manipulado in ['', 'volume', 'peso']
+        && isValidStr(data.baseNome, 0, 120)
+        && isValidStr(data.baseDetalhes, 0, 900)
+        && (
+          data.compartilharFormula == true
+          || (
+            data.concentracao == ''
+            && data.manipulado == ''
+            && data.baseNome == ''
+            && data.baseDetalhes == ''
+          )
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHouseNotice(data, houseSlug) {
+      return data.keys().hasAll([
+          'houseSlug', 'casaNome', 'titulo', 'nivel', 'mensagem', 'ativo', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'houseSlug', 'casaNome', 'titulo', 'nivel', 'mensagem', 'ativo', 'updatedBy', 'updatedAt'
+        ])
+        && data.houseSlug == houseSlug
+        && isValidId(data.houseSlug)
+        && isValidStr(data.casaNome, 1, 120)
+        && isValidStr(data.titulo, 1, 120)
+        && data.nivel in ['observacao', 'logistica', 'lote', 'nao_recomendada']
+        && isValidStr(data.mensagem, 1, 800)
+        && data.ativo is bool
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityEvaluator(data, userId) {
+      return data.keys().hasAll(['uid', 'label', 'ativo', 'grantedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'label', 'ativo', 'grantedBy', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidStr(data.label, 0, 60)
+        && data.ativo is bool
+        && isValidId(data.grantedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityConfig(data) {
+      return data.keys().hasAll(['enabled', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['enabled', 'updatedBy', 'updatedAt'])
+        && data.enabled is bool
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    match /communityRelatos/{relatoId} {
+      allow get, list: if isSignedIn() && isNotBanned();
+      allow create: if isSignedIn()
+        && isNotBanned()
+        && isValidId(relatoId)
+        && isValidCommunityRelato(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isSignedIn()
+        && isNotBanned()
+        && isValidId(relatoId)
+        && isValidCommunityRelato(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isSignedIn()
+        && isValidId(relatoId)
+        && ((existing().ownerId == request.auth.uid && isNotBanned()) || isAdmin());
+    }
+
+    match /communityHouseNotices/{houseSlug} {
+      allow get, list: if isSignedIn() && isNotBanned();
+      allow create, update: if isAdmin()
+        && isValidId(houseSlug)
+        && isValidHouseNotice(incoming(), houseSlug)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(houseSlug);
+    }
+
+    match /communityEvaluators/{userId} {
+      allow get, list: if isSignedIn() && isNotBanned();
+      allow create, update: if isAdmin()
+        && isValidId(userId)
+        && isValidCommunityEvaluator(incoming(), userId)
+        && incoming().grantedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId)
+        && (isAdmin() || (isOwner(userId) && isNotBanned()));
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isSignedIn() && configId == 'community';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && configId == 'community'
+        && isValidCommunityConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
   }
 }

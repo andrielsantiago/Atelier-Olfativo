@@ -12,6 +12,7 @@ import {
   Tag,
   Trash2,
   Trophy,
+  Users,
 } from 'lucide-react';
 import {
   calcularCustoPerfumeCatalogo,
@@ -50,6 +51,8 @@ interface MaceracaoViewProps {
   onDuplicateMaceracao: (record: MaceracaoRecord) => void;
   onOpenFicha: (record: MaceracaoRecord) => void;
   onOpenEtiqueta?: (record: MaceracaoRecord) => void;
+  onShareCommunity?: (record: MaceracaoRecord) => void;
+  sharedCommunityMacIds?: Set<string>;
 }
 
 export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
@@ -63,6 +66,8 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
   onDuplicateMaceracao,
   onOpenFicha,
   onOpenEtiqueta,
+  onShareCommunity,
+  sharedCommunityMacIds,
 }) => {
   const [subTab, setSubTab] = useState<'ativos' | 'historico' | 'comparar'>('ativos');
   const [searchTerm, setSearchTerm] = useState('');
@@ -1082,6 +1087,20 @@ export const MaceracaoView: React.FC<MaceracaoViewProps> = ({
                       >
                         <Tag className="w-3.5 h-3.5 shrink-0" />
                         Etiqueta
+                      </button>
+                    )}
+                    {onShareCommunity && (
+                      <button
+                        type="button"
+                        onClick={() => onShareCommunity(m)}
+                        className={`min-h-[42px] px-2.5 py-2 rounded-xl border text-xs font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 whitespace-nowrap ${
+                          sharedCommunityMacIds?.has(m.id)
+                            ? 'border-[#25D366]/70 bg-[#25D366]/15 text-[#7ef3a8] hover:bg-[#25D366] hover:text-[#0d0d0d]'
+                            : 'border-[#c9a227]/60 bg-[#1c1a13] text-[#f5d97a] hover:bg-[#c9a227] hover:text-[#0d0d0d]'
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5 shrink-0" />
+                        {sharedCommunityMacIds?.has(m.id) ? 'Na Comunidade' : 'Comunidade'}
                       </button>
                     )}
                     {!m.arquivadoHistorico && (

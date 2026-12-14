@@ -9,6 +9,7 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -17,6 +18,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { OperationType, auth, db, handleFirestoreError } from './firebase';
+import {
+  buildSanitizedCommunityRelatoInput,
+  houseSlugify,
+} from './communityEngine';
 import {
   criarConfigCustosPadrao,
   extrairFontesCompartilhaveis,
@@ -27,6 +32,13 @@ import {
 } from './costEngine';
 import {
   AdminUserSummary,
+  CommunityEvaluatorBadge,
+  CommunityFeatureConfig,
+  CommunityHouseNotice,
+  CommunityHouseNoticeLevel,
+  CommunityRelato,
+  CommunityRelatoDraftInput,
+  CommunityVerdict,
   CostProductionConfig,
   DiarioMacEntry,
   InsumoCategoriaId,
@@ -378,6 +390,29 @@ export async function deleteCurrentUserAccount(uid: string): Promise<void> {
       }
     } catch {
       // Ignore if not an admin
+    }
+
+    try {
+      const relatosSnap = await getDocs(
+        query(collection(db, 'communityRelatos'), where('ownerId', '==', uid), limit(250))
+      );
+      if (!relatosSnap.empty) {
+        const batch = writeBatch(db);
+        relatosSnap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    } catch {
+      // Ignore if no community relatos exist
+    }
+
+    try {
+      const evalRef = doc(db, 'communityEvaluators', uid);
+      const evalSnap = await getDoc(evalRef);
+      if (evalSnap.exists()) {
+        await deleteDoc(evalRef);
+      }
+    } catch {
+      // Ignore if not an evaluator
     }
 
     const userRef = doc(db, 'users', uid);
@@ -1631,3 +1666,310 @@ export async function getSharedFichaByToken(
     updatedAt: toIsoString(r.updatedAt),
   };
 }
+
+function mapCommunityRelatoDoc(id: string, r: Record<string, unknown>): CommunityRelato {
+  const genero: CommunityRelato['genero'] =
+    r.genero === 'feminino' || r.genero === 'masculino' || r.genero === 'compartilhado'
+      ? r.genero
+      : 'compartilhado';
+
+  const statusExperiencia: CommunityVerdict =
+    r.statusExperiencia === 'aprovado' ||
+    r.statusExperiencia === 'aprovado_ressalva' ||
+    r.statusExperiencia === 'reprovado' ||
+    r.statusExperiencia === 'macerando'
+      ? r.statusExperiencia
+      : 'macerando';
+
+  const compartilharFormula = Boolean(r.compartilharFormula);
+
+  return {
+    id,
+    ownerId: String(r.ownerId || ''),
+    macId: String(r.macId || ''),
+    autorExibicao: String(r.autorExibicao || 'Perfumista'),
+    anonimo: Boolean(r.anonimo),
+    casaEssencia: String(r.casaEssencia || ''),
+    essenciaNome: String(r.essenciaNome || ''),
+    insp: String(r.insp || ''),
+    genero,
+    statusExperiencia,
+    ressalvaMotivo: String(r.ressalvaMotivo || ''),
+    contextoLote: String(r.contextoLote || ''),
+    diasMacerados: Number(r.diasMacerados || 0),
+    diasTotais: Number(r.diasTotais || 30),
+    fixacaoTexto: String(r.fixacaoTexto || ''),
+    projecaoTexto: String(r.projecaoTexto || ''),
+    notaSimilaridade: Number(r.notaSimilaridade || 0),
+    notaProjecao: Number(r.notaProjecao || 0),
+    notaFixacao: Number(r.notaFixacao || 0),
+    notaMedia: Number(r.notaMedia || 0),
+    comentario: String(r.comentario || ''),
+    compartilharFormula,
+    concentracao: compartilharFormula ? String(r.concentracao || '') : '',
+    manipulado:
+      compartilharFormula && (r.manipulado === 'peso' || r.manipulado === 'volume')
+        ? r.manipulado
+        : '',
+    baseNome: compartilharFormula ? String(r.baseNome || '') : '',
+    baseDetalhes: compartilharFormula ? String(r.baseDetalhes || '') : '',
+    createdAt: toIsoString(r.createdAt),
+    updatedAt: toIsoString(r.updatedAt),
+  };
+}
+
+export function subscribeCommunityRelatos(
+  onData: (relatos: CommunityRelato[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const qRelatos = query(
+    collection(db, 'communityRelatos'),
+    orderBy('updatedAt', 'desc'),
+    limit(300)
+  );
+  return onSnapshot(
+    qRelatos,
+    (snap) => {
+      const items = snap.docs.map((d) =>
+        mapCommunityRelatoDoc(d.id, d.data() as Record<string, unknown>)
+      );
+      onData(items);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'communityRelatos');
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export function subscribeCommunityMeta(callbacks: {
+  onNotices: (notices: CommunityHouseNotice[]) => void;
+  onEvaluators: (evaluators: Record<string, CommunityEvaluatorBadge>) => void;
+  onFeatureConfig: (cfg: CommunityFeatureConfig) => void;
+  onError?: (err: Error) => void;
+}): () => void {
+  const unsubNotices = onSnapshot(
+    query(collection(db, 'communityHouseNotices'), limit(100)),
+    (snap) => {
+      const list: CommunityHouseNotice[] = snap.docs.map((d) => {
+        const r = d.data() as Record<string, unknown>;
+        const nivelRaw = String(r.nivel || 'observacao');
+        const nivel: CommunityHouseNoticeLevel =
+          nivelRaw === 'logistica' ||
+          nivelRaw === 'lote' ||
+          nivelRaw === 'nao_recomendada'
+            ? nivelRaw
+            : 'observacao';
+        return {
+          houseSlug: d.id,
+          casaNome: String(r.casaNome || d.id),
+          titulo: String(r.titulo || ''),
+          nivel,
+          mensagem: String(r.mensagem || ''),
+          ativo: Boolean(r.ativo),
+          updatedAt: toOptionalIsoString(r.updatedAt) || undefined,
+        };
+      });
+      callbacks.onNotices(list);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'communityHouseNotices');
+      } catch (wrapped) {
+        callbacks.onError?.(wrapped as Error);
+      }
+    }
+  );
+
+  const unsubEval = onSnapshot(
+    query(collection(db, 'communityEvaluators'), limit(250)),
+    (snap) => {
+      const map: Record<string, CommunityEvaluatorBadge> = {};
+      snap.docs.forEach((d) => {
+        const r = d.data() as Record<string, unknown>;
+        if (Boolean(r.ativo)) {
+          map[d.id] = {
+            uid: d.id,
+            label: String(r.label || 'Referência'),
+            ativo: true,
+            grantedBy: String(r.grantedBy || ''),
+            updatedAt: toOptionalIsoString(r.updatedAt) || undefined,
+          };
+        }
+      });
+      callbacks.onEvaluators(map);
+    },
+    () => {
+      callbacks.onEvaluators({});
+    }
+  );
+
+  const unsubCfg = onSnapshot(
+    doc(db, 'appConfig', 'community'),
+    (snap) => {
+      if (!snap.exists()) {
+        callbacks.onFeatureConfig({ enabled: true });
+        return;
+      }
+      const r = snap.data() as Record<string, unknown>;
+      callbacks.onFeatureConfig({
+        enabled: 'enabled' in r ? Boolean(r.enabled) : true,
+        updatedBy: String(r.updatedBy || ''),
+        updatedAt: toOptionalIsoString(r.updatedAt) || undefined,
+      });
+    },
+    () => {
+      callbacks.onFeatureConfig({ enabled: true });
+    }
+  );
+
+  return () => {
+    unsubNotices();
+    unsubEval();
+    unsubCfg();
+  };
+}
+
+export async function publishOrUpdateCommunityRelato(
+  uid: string,
+  draft: CommunityRelatoDraftInput,
+  existingRelatoId?: string | null
+): Promise<string> {
+  const id = existingRelatoId || generateDocId('rel');
+  const path = `communityRelatos/${id}`;
+  const sanitized = buildSanitizedCommunityRelatoInput(draft, uid);
+  if (sanitized.comentario.trim().length < 3) {
+    throw new Error('Escreva um breve relato da sua experiência (mínimo 3 caracteres).');
+  }
+
+  try {
+    if (existingRelatoId) {
+      await updateDoc(
+        doc(db, 'communityRelatos', id),
+        stripUndefinedDeep({
+          ...sanitized,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      await setDoc(
+        doc(db, 'communityRelatos', id),
+        stripUndefinedDeep({
+          ownerId: uid,
+          ...sanitized,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existingRelatoId ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function deleteCommunityRelato(relatoId: string): Promise<void> {
+  const path = `communityRelatos/${relatoId}`;
+  try {
+    await deleteDoc(doc(db, 'communityRelatos', relatoId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCommunityHouseNotice(
+  currentUser: AppUserProfile,
+  notice: Omit<CommunityHouseNotice, 'houseSlug' | 'updatedAt'> & { houseSlug?: string }
+): Promise<void> {
+  if (currentUser.role !== 'admin' && currentUser.role !== 'super_admin') {
+    throw new Error('Apenas administradores podem gerenciar avisos de casas.');
+  }
+  const slug = (notice.houseSlug || houseSlugify(notice.casaNome)).slice(0, 128);
+  const path = `communityHouseNotices/${slug}`;
+  try {
+    await setDoc(doc(db, 'communityHouseNotices', slug), {
+      houseSlug: slug,
+      casaNome: String(notice.casaNome || '').trim().slice(0, 120),
+      titulo: String(notice.titulo || '').trim().slice(0, 120),
+      nivel: notice.nivel,
+      mensagem: String(notice.mensagem || '').trim().slice(0, 800),
+      ativo: Boolean(notice.ativo),
+      updatedBy: currentUser.uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCommunityHouseNotice(
+  currentUser: AppUserProfile,
+  houseSlug: string
+): Promise<void> {
+  if (currentUser.role !== 'admin' && currentUser.role !== 'super_admin') {
+    throw new Error('Apenas administradores podem remover avisos de casas.');
+  }
+  const path = `communityHouseNotices/${houseSlug}`;
+  try {
+    await deleteDoc(doc(db, 'communityHouseNotices', houseSlug));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function setCommunityEvaluatorBadge(
+  currentUser: AppUserProfile,
+  targetUid: string,
+  active: boolean,
+  label = 'Avaliador de Referência'
+): Promise<void> {
+  if (currentUser.role !== 'admin' && currentUser.role !== 'super_admin') {
+    throw new Error('Apenas administradores podem gerenciar o selo de referência.');
+  }
+  const path = `communityEvaluators/${targetUid}`;
+  try {
+    if (active) {
+      await setDoc(doc(db, 'communityEvaluators', targetUid), {
+        uid: targetUid,
+        label: String(label || 'Referência').trim().slice(0, 60),
+        ativo: true,
+        grantedBy: currentUser.uid,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const snap = await getDoc(doc(db, 'communityEvaluators', targetUid));
+      if (snap.exists()) {
+        await deleteDoc(doc(db, 'communityEvaluators', targetUid));
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function setGlobalCommunityEnabled(
+  currentUser: AppUserProfile,
+  enabled: boolean
+): Promise<void> {
+  if (currentUser.role !== 'admin' && currentUser.role !== 'super_admin') {
+    throw new Error('Apenas administradores podem alterar o modo global da comunidade.');
+  }
+  const path = 'appConfig/community';
+  try {
+    await setDoc(doc(db, 'appConfig', 'community'), {
+      enabled: Boolean(enabled),
+      updatedBy: currentUser.uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+

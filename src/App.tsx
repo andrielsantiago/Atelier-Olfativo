@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Trash2,
   UserCog,
+  Users,
   Wifi,
   WifiOff,
   X,
@@ -23,6 +24,7 @@ import {
 import { AdminPanelView } from './components/AdminPanelView';
 import { AuthView } from './components/AuthView';
 import { BannedView } from './components/BannedView';
+import { ComunidadeView } from './components/ComunidadeView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EtiquetaLoteModal } from './components/EtiquetaLoteModal';
 import { InsumoCompraModal } from './components/InsumoCompraModal';
@@ -30,6 +32,7 @@ import { InsumosView } from './components/InsumosView';
 import { MaceracaoFichaModal } from './components/MaceracaoFichaModal';
 import { MaceracaoModal } from './components/MaceracaoModal';
 import { MaceracaoView } from './components/MaceracaoView';
+import { PublicarExperienciaModal } from './components/PublicarExperienciaModal';
 import { SharedFichaView } from './components/SharedFichaView';
 import { SimuladorCustosView } from './components/SimuladorCustosView';
 import {
@@ -46,6 +49,8 @@ import {
   ensureUserProfile,
   markWelcomeInsumosSeen,
   subscribeAtelierData,
+  subscribeCommunityMeta,
+  subscribeCommunityRelatos,
   subscribeCurrentUserProfile,
 } from './lib/atelierFirestore';
 import {
@@ -54,6 +59,9 @@ import {
   subscribeAppToasts,
 } from './lib/toastBus';
 import {
+  CommunityEvaluatorBadge,
+  CommunityHouseNotice,
+  CommunityRelato,
   CostProductionConfig,
   InsumoCompra,
   MaceracaoRecord,
@@ -63,7 +71,7 @@ import cardMaceracaoImg from './assets/images/figura_card_maceracao_179611267557
 import cardInsumosImg from './assets/images/figura_card_insumos_1796112676203.jpg';
 import cardSimuladorImg from './assets/images/figura_card_simulador_1796112676116.jpg';
 
-type AppTab = 'maceracao' | 'insumos' | 'simulador' | 'admin';
+type AppTab = 'maceracao' | 'insumos' | 'simulador' | 'comunidade' | 'admin';
 
 interface PanelCardFigureProps {
   src: string;
@@ -154,6 +162,19 @@ function AppShell() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
+  // Community state + reversible preference
+  const [localCommunityEnabled, setLocalCommunityEnabled] = useState(true);
+  const [globalCommunityEnabled, setGlobalCommunityEnabled] = useState(true);
+  const [communityRelatos, setCommunityRelatos] = useState<CommunityRelato[]>([]);
+  const [communityNotices, setCommunityNotices] = useState<CommunityHouseNotice[]>([]);
+  const [communityEvaluators, setCommunityEvaluators] = useState<
+    Record<string, CommunityEvaluatorBadge>
+  >({});
+  const [loadingCommunity, setLoadingCommunity] = useState(false);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [publishInitialMac, setPublishInitialMac] = useState<MaceracaoRecord | null>(null);
+  const [editingRelato, setEditingRelato] = useState<CommunityRelato | null>(null);
+
   useEffect(() => {
     const onPopState = () => setSharedFichaToken(readFichaParamFromUrl());
     window.addEventListener('popstate', onPopState);
@@ -184,6 +205,12 @@ function AppShell() {
     setConfirmDeleteStep(false);
     setDeletingAccount(false);
     setDeleteAccountError(null);
+    setCommunityRelatos([]);
+    setCommunityNotices([]);
+    setCommunityEvaluators({});
+    setPublishModalOpen(false);
+    setPublishInitialMac(null);
+    setEditingRelato(null);
   };
 
   useEffect(() => {
@@ -301,6 +328,126 @@ function AppShell() {
       unsubData();
     };
   }, [user?.uid, isUserBanned]);
+
+  useEffect(() => {
+    if (!user?.uid || typeof window === 'undefined') {
+      setLocalCommunityEnabled(true);
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(`macerapro_community_enabled_${user.uid}`);
+      setLocalCommunityEnabled(saved !== '0');
+    } catch {
+      setLocalCommunityEnabled(true);
+    }
+  }, [user?.uid]);
+
+  const communityPanelVisible = globalCommunityEnabled && localCommunityEnabled;
+
+  useEffect(() => {
+    if (!communityPanelVisible) {
+      setTab((prev) => (prev === 'comunidade' ? null : prev));
+    }
+  }, [communityPanelVisible]);
+
+  useEffect(() => {
+    if (!user?.uid || isUserBanned) {
+      setCommunityNotices([]);
+      setCommunityEvaluators({});
+      setGlobalCommunityEnabled(true);
+      return;
+    }
+    const activeUid = user.uid;
+    const unsubMeta = subscribeCommunityMeta({
+      onNotices: (list) => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setCommunityNotices(list);
+      },
+      onEvaluators: (map) => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setCommunityEvaluators(map);
+      },
+      onFeatureConfig: (cfg) => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setGlobalCommunityEnabled(cfg.enabled);
+      },
+    });
+    return () => unsubMeta();
+  }, [user?.uid, isUserBanned]);
+
+  useEffect(() => {
+    if (!user?.uid || isUserBanned || !communityPanelVisible) {
+      setCommunityRelatos([]);
+      setLoadingCommunity(false);
+      return;
+    }
+    const activeUid = user.uid;
+    setLoadingCommunity(true);
+    const unsubRelatos = subscribeCommunityRelatos(
+      (list) => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setCommunityRelatos(list);
+        setLoadingCommunity(false);
+      },
+      () => {
+        if (auth.currentUser?.uid !== activeUid) return;
+        setLoadingCommunity(false);
+      }
+    );
+    return () => unsubRelatos();
+  }, [user?.uid, isUserBanned, communityPanelVisible]);
+
+  const myRelatosByMacId = useMemo(() => {
+    const map = new Map<string, CommunityRelato>();
+    if (!user?.uid) return map;
+    communityRelatos.forEach((r) => {
+      if (r.ownerId === user.uid && r.macId) {
+        map.set(r.macId, r);
+      }
+    });
+    return map;
+  }, [communityRelatos, user?.uid]);
+
+  const sharedCommunityMacIds = useMemo(
+    () => new Set(myRelatosByMacId.keys()),
+    [myRelatosByMacId]
+  );
+
+  const toggleLocalCommunityEnabled = (nextEnabled: boolean) => {
+    setLocalCommunityEnabled(nextEnabled);
+    if (user?.uid && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(
+          `macerapro_community_enabled_${user.uid}`,
+          nextEnabled ? '1' : '0'
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    if (!nextEnabled) {
+      setTab((prev) => (prev === 'comunidade' ? null : prev));
+      notifyAppToast(
+        'Layout anterior restaurado! Você pode reativar a Comunidade em Minha Conta quando quiser.',
+        'info',
+        4500
+      );
+    } else {
+      notifyAppToast('Painel da Comunidade ativado!');
+    }
+  };
+
+  const openPublishCommunity = (macRecord: MaceracaoRecord | null = null) => {
+    setEditingRelato(null);
+    setPublishInitialMac(macRecord);
+    setPublishModalOpen(true);
+  };
+
+  const openEditCommunityRelato = (relato: CommunityRelato) => {
+    setPublishInitialMac(null);
+    setEditingRelato(relato);
+    setPublishModalOpen(true);
+  };
 
   const fichaRecord = useMemo(
     () => (fichaMacId ? maceracoes.find((m) => m.id === fichaMacId) || null : null),
@@ -550,6 +697,9 @@ function AppShell() {
     { id: 'maceracao', label: 'Maceração' },
     { id: 'insumos', label: 'Insumos' },
     { id: 'simulador', label: 'Simulador' },
+    ...(communityPanelVisible
+      ? [{ id: 'comunidade' as AppTab, label: 'Comunidade' }]
+      : []),
     ...(canAccessAdmin ? [{ id: 'admin' as AppTab, label: 'Admin' }] : []),
   ];
 
@@ -911,6 +1061,44 @@ function AppShell() {
             </button>
           </div>
 
+          {communityPanelVisible && (
+            <button
+              type="button"
+              onClick={() => selectSection('comunidade')}
+              className={`w-full rounded-xl border px-4 py-3.5 flex items-center justify-between gap-4 text-left transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:-translate-y-0.5 cursor-pointer ${
+                tab === 'comunidade'
+                  ? 'border-[#c9a227] bg-gradient-to-r from-[#c9a227]/18 to-[#151515] shadow-[0_6px_20px_rgba(201,162,39,0.2)]'
+                  : 'border-[#c9a227]/35 bg-gradient-to-r from-[#c9a227]/8 to-[#151515] hover:border-[#c9a227]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl border border-[#c9a227]/45 bg-[#111111] flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5 text-[#f5d97a]" />
+                </div>
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs sm:text-[13px] font-bold tracking-wide ${
+                      tab === 'comunidade' ? 'text-white' : 'text-[#f5d97a]'
+                    }`}
+                  >
+                    Comunidade · Estudo &amp; Comparativo de Essências
+                  </span>
+                  <span className="block text-[11px] text-[#999999] leading-snug mt-0.5">
+                    Relatos ao vivo (Macerando &amp; Pronto), consenso por casa e compartilhamento opcional de fórmula
+                  </span>
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="font-serif text-base sm:text-lg font-bold text-[#f5d97a] tabular-nums whitespace-nowrap">
+                  {communityRelatos.length} relato{communityRelatos.length === 1 ? '' : 's'}
+                </div>
+                <div className="text-[11px] font-medium text-[#7ef3a8] whitespace-nowrap mt-0.5">
+                  Ver estudo →
+                </div>
+              </div>
+            </button>
+          )}
+
           {stockSummary.alertCount > 0 && (
             <button
               type="button"
@@ -1005,6 +1193,10 @@ function AppShell() {
                 onDuplicateMaceracao={openDuplicateMaceracao}
                 onOpenFicha={(rec) => setFichaMacId(rec.id)}
                 onOpenEtiqueta={(rec) => setEtiquetaMacId(rec.id)}
+                onShareCommunity={
+                  communityPanelVisible ? (rec) => openPublishCommunity(rec) : undefined
+                }
+                sharedCommunityMacIds={sharedCommunityMacIds}
               />
             )}
 
@@ -1034,8 +1226,25 @@ function AppShell() {
               />
             )}
 
+            {tab === 'comunidade' && communityPanelVisible && (
+              <ComunidadeView
+                currentUser={user}
+                relatos={communityRelatos}
+                customNotices={communityNotices}
+                evaluators={communityEvaluators}
+                loading={loadingCommunity}
+                onOpenPublish={() => openPublishCommunity(null)}
+                onEditRelato={openEditCommunityRelato}
+                onRevertToClassic={() => toggleLocalCommunityEnabled(false)}
+              />
+            )}
+
             {tab === 'admin' && canAccessAdmin && (
-              <AdminPanelView currentUser={user} />
+              <AdminPanelView
+                currentUser={user}
+                globalCommunityEnabled={globalCommunityEnabled}
+                evaluators={communityEvaluators}
+              />
             )}
           </div>
         )}
@@ -1081,6 +1290,12 @@ function AppShell() {
         onEdit={openEditMaceracao}
         onDuplicate={openDuplicateMaceracao}
         onOpenEtiqueta={(rec) => setEtiquetaMacId(rec.id)}
+        onShareCommunity={
+          communityPanelVisible ? (rec) => openPublishCommunity(rec) : undefined
+        }
+        isPublishedInCommunity={
+          Boolean(fichaRecord && sharedCommunityMacIds.has(fichaRecord.id))
+        }
         onPreviewShared={(token) => {
           if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
@@ -1089,6 +1304,24 @@ function AppShell() {
           }
           setFichaMacId(null);
           setSharedFichaToken(token);
+        }}
+      />
+
+      <PublicarExperienciaModal
+        open={publishModalOpen}
+        uid={user.uid}
+        autorNome={user.name}
+        maceracoes={maceracoes}
+        initialMac={publishInitialMac}
+        editingRelato={editingRelato}
+        existingRelatosByMacId={myRelatosByMacId}
+        onClose={() => {
+          setPublishModalOpen(false);
+          setPublishInitialMac(null);
+          setEditingRelato(null);
+        }}
+        onPublished={() => {
+          if (communityPanelVisible) setTab('comunidade');
         }}
       />
 
@@ -1224,6 +1457,49 @@ function AppShell() {
                       : 'Comunidade'}
                 </span>
               </div>
+            </div>
+
+            {/* Reversible Layout / Community Panel Toggle */}
+            <div className="p-3.5 rounded-xl border border-[#c9a227]/40 bg-[#111111] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#f5d97a] flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" />
+                  Painel da Comunidade (Estudo)
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                    communityPanelVisible
+                      ? 'border-[#25D366]/60 bg-[#25D366]/15 text-[#7ef3a8]'
+                      : 'border-[#ff9800]/60 bg-[#ff9800]/15 text-[#ffd48a]'
+                  }`}
+                >
+                  {!globalCommunityEnabled
+                    ? 'Desativado pelo Admin'
+                    : localCommunityEnabled
+                      ? 'Ativo'
+                      : 'Layout Clássico'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#aaaaaa] leading-relaxed">
+                {!globalCommunityEnabled
+                  ? 'Um administrador desativou o Painel da Comunidade globalmente. Você pode reativá-lo no Painel Admin.'
+                  : 'Se preferir usar o MaceraPro exatamente como era antes, oculte o painel da comunidade aqui. Nada será apagado.'}
+              </p>
+              {globalCommunityEnabled && (
+                <button
+                  type="button"
+                  onClick={() => toggleLocalCommunityEnabled(!localCommunityEnabled)}
+                  className={`w-full min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                    localCommunityEnabled
+                      ? 'border-[#ff9800]/65 bg-[#ff9800]/10 text-[#ffd48a] hover:bg-[#ff9800] hover:text-[#0d0d0d]'
+                      : 'border-[#25D366]/65 bg-[#25D366]/12 text-[#7ef3a8] hover:bg-[#25D366] hover:text-[#0d0d0d]'
+                  }`}
+                >
+                  {localCommunityEnabled
+                    ? 'Voltar ao layout anterior (ocultar Comunidade)'
+                    : 'Reativar Painel da Comunidade'}
+                </button>
+              )}
             </div>
 
             {user.role === 'super_admin' ? (

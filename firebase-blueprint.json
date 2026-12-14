@@ -280,6 +280,109 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CommunityRelato": {
+      "title": "CommunityRelato",
+      "description": "Relato da comunidade sobre essência/casa durante a maceração ou após avaliação, com compartilhamento opcional da fórmula.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "macId": { "type": "string", "maxLength": 128 },
+        "autorExibicao": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "anonimo": { "type": "boolean" },
+        "casaEssencia": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "essenciaNome": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "insp": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "genero": { "type": "string", "enum": ["feminino", "masculino", "compartilhado"] },
+        "statusExperiencia": { "type": "string", "enum": ["macerando", "aprovado", "aprovado_ressalva", "reprovado"] },
+        "ressalvaMotivo": { "type": "string", "maxLength": 120 },
+        "contextoLote": { "type": "string", "maxLength": 40 },
+        "diasMacerados": { "type": "integer" },
+        "diasTotais": { "type": "integer" },
+        "fixacaoTexto": { "type": "string", "maxLength": 60 },
+        "projecaoTexto": { "type": "string", "maxLength": 60 },
+        "notaSimilaridade": { "type": "integer" },
+        "notaProjecao": { "type": "integer" },
+        "notaFixacao": { "type": "integer" },
+        "notaMedia": { "type": "number" },
+        "comentario": { "type": "string", "minLength": 3, "maxLength": 1500 },
+        "compartilharFormula": { "type": "boolean" },
+        "concentracao": { "type": "string", "maxLength": 20 },
+        "manipulado": { "type": "string", "enum": ["", "volume", "peso"] },
+        "baseNome": { "type": "string", "maxLength": 120 },
+        "baseDetalhes": { "type": "string", "maxLength": 900 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "macId",
+        "autorExibicao",
+        "anonimo",
+        "casaEssencia",
+        "essenciaNome",
+        "insp",
+        "genero",
+        "statusExperiencia",
+        "ressalvaMotivo",
+        "contextoLote",
+        "diasMacerados",
+        "diasTotais",
+        "fixacaoTexto",
+        "projecaoTexto",
+        "notaSimilaridade",
+        "notaProjecao",
+        "notaFixacao",
+        "notaMedia",
+        "comentario",
+        "compartilharFormula",
+        "concentracao",
+        "manipulado",
+        "baseNome",
+        "baseDetalhes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityHouseNotice": {
+      "title": "CommunityHouseNotice",
+      "description": "Aviso administrativo sobre lotes ou logística de uma casa de essências.",
+      "type": "object",
+      "properties": {
+        "houseSlug": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "casaNome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nivel": { "type": "string", "enum": ["observacao", "logistica", "lote", "nao_recomendada"] },
+        "mensagem": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "ativo": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["houseSlug", "casaNome", "titulo", "nivel", "mensagem", "ativo", "updatedBy", "updatedAt"]
+    },
+    "CommunityEvaluatorBadge": {
+      "title": "CommunityEvaluatorBadge",
+      "description": "Selo de Avaliador de Referência concedido por administradores.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 60 },
+        "ativo": { "type": "boolean" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "label", "ativo", "grantedBy", "updatedAt"]
+    },
+    "CommunityFeatureConfig": {
+      "title": "CommunityFeatureConfig",
+      "description": "Configuração global para ativar ou desativar o painel da comunidade.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -310,6 +413,22 @@
     "/sharedFichas/{shareToken}": {
       "schema": { "$ref": "#/entities/SharedFichaRecord" },
       "description": "Fichas técnicas compartilhadas publicamente via token revogável (sem PII ou custos privados)."
+    },
+    "/communityRelatos/{relatoId}": {
+      "schema": { "$ref": "#/entities/CommunityRelato" },
+      "description": "Experiências comparativas publicadas pela comunidade (sem PII e com compartilhamento opcional de fórmula)."
+    },
+    "/communityHouseNotices/{houseSlug}": {
+      "schema": { "$ref": "#/entities/CommunityHouseNotice" },
+      "description": "Avisos sobre lotes, logística e observações por casa de essências gerenciados por admins."
+    },
+    "/communityEvaluators/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityEvaluatorBadge" },
+      "description": "Selos de avaliador de referência concedidos por administradores."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/CommunityFeatureConfig" },
+      "description": "Configuração global reversível de funcionalidades da comunidade."
     }
   }
 }

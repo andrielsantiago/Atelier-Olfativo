@@ -442,3 +442,138 @@ export interface PricingBreakdown {
   multiplicador: number;
 }
 
+export type CommunityVerdict =
+  | 'macerando'
+  | 'aprovado'
+  | 'aprovado_ressalva'
+  | 'reprovado';
+
+export type CommunityConsensusCategory =
+  | 'consenso_forte'
+  | 'positivo'
+  | 'relato_unico'
+  | 'pre_dez_26'
+  | 'aprovado_ressalva'
+  | 'misto'
+  | 'reprovado_isolado'
+  | 'reprovado_consenso'
+  | 'macerando';
+
+export type CommunityHouseNoticeLevel =
+  | 'observacao'
+  | 'logistica'
+  | 'lote'
+  | 'nao_recomendada';
+
+export interface CommunityRelato {
+  id: string;
+  ownerId: string;
+  macId: string;
+  autorExibicao: string;
+  anonimo: boolean;
+  casaEssencia: string;
+  essenciaNome: string;
+  insp: string;
+  genero: GeneroPerfume;
+  statusExperiencia: CommunityVerdict;
+  ressalvaMotivo: string;
+  contextoLote: string; // e.g. '' or 'Pré-Dez/26' or 'Dez/26+'
+  diasMacerados: number;
+  diasTotais: number;
+  fixacaoTexto: string;
+  projecaoTexto: string;
+  notaSimilaridade: number;
+  notaProjecao: number;
+  notaFixacao: number;
+  notaMedia: number;
+  comentario: string;
+  compartilharFormula: boolean;
+  concentracao: string;
+  manipulado: ManipuladoPor | '';
+  baseNome: string;
+  baseDetalhes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommunityRelatoDraftInput {
+  macId: string;
+  autorNomeReal: string;
+  anonimo: boolean;
+  casaEssencia: string;
+  essenciaNome: string;
+  insp: string;
+  genero: GeneroPerfume;
+  statusExperiencia: CommunityVerdict;
+  ressalvaMotivo: string;
+  contextoLote: string;
+  diasMacerados: number;
+  diasTotais: number;
+  fixacaoTexto: string;
+  projecaoTexto: string;
+  notaSimilaridade: number;
+  notaProjecao: number;
+  notaFixacao: number;
+  comentario: string;
+  compartilharFormula: boolean;
+  concentracao: string;
+  manipulado: ManipuladoPor | '';
+  baseNome: string;
+  baseDetalhes: string;
+}
+
+export interface CommunityHouseNotice {
+  houseSlug: string;
+  casaNome: string;
+  titulo: string;
+  nivel: CommunityHouseNoticeLevel;
+  mensagem: string;
+  ativo: boolean;
+  updatedAt?: string;
+}
+
+export interface CommunityEvaluatorBadge {
+  uid: string;
+  label: string;
+  ativo: boolean;
+  grantedBy: string;
+  updatedAt?: string;
+}
+
+export interface CommunityFeatureConfig {
+  enabled: boolean;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface CommunityConsensusSummary {
+  categoria: CommunityConsensusCategory;
+  aprovados: number;
+  ressalvas: number;
+  reprovados: number;
+  macerando: number;
+  total: number;
+  resumoContagem: string;
+  ressalvaPrincipal: string;
+}
+
+export interface CommunityEssenceGroup {
+  groupKey: string;
+  casaEssencia: string;
+  essenciaDisplay: string;
+  inspDisplay: string;
+  genero: GeneroPerfume;
+  consenso: CommunityConsensusSummary;
+  relatos: CommunityRelato[];
+  updatedAt: string;
+}
+
+export interface CommunityHouseGroup {
+  houseKey: string;
+  casaNome: string;
+  perfumesCount: number;
+  relatosCount: number;
+  notice: CommunityHouseNotice | null;
+  perfumes: CommunityEssenceGroup[];
+}
+
